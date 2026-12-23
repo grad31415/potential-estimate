@@ -148,6 +148,7 @@
     state.delta=false;
     setText('plotMode','差を表示');
     if(!keep) {
+      state.resultRadius=null;
       state.scores=null;
       $('comparison').hidden=true;
       setText('compareHint','同じ散乱データで全6手法を検証');
@@ -195,6 +196,9 @@
     if(state.scores)renderTable();
     render();
     setText('announcement','推定完了。相対 L² 誤差 '+state.frame.score.relative.toFixed(2)+' パーセント');
+    if(!sample && !document.querySelector('dialog[open],.chamber.expanded')){
+      $('finalResult').scrollIntoView({block:'nearest',behavior:reduced?'instant':'smooth'});
+    }
   }
   function train() {
     state.elapsed=0;state.seen=state.config.count;state.index=0;state.frame=state.frames[0];
@@ -226,7 +230,95 @@
       }
     }
   }
-  function drawCurve() {Plots.drawCurve($('curve'),state,state.hover,$('curveTip'));}
+  let radiusForPixel;
+  function drawCurve() {
+    radiusForPixel=Plots.drawCurve($('curve'),state,state.hover,$('curveTip'));
+  }
+  // Use the physical energy units here. Values clipped to E in the score
+  // outside the recovered domain must never appear as measured estimates.
+  function potentialPair(r) {
+    const {frame,config}=state;
+    const actual=Physics.fieldAt(config.key,r);
+    const estimate=r/R<frame.radius[0]?null:config.energy*Inverse.atRadius(frame,r/R);
+    return {actual,estimate,difference:estimate===null?null:estimate-actual};
+  }
+  function formatU(v,signed=false) {
+    if(v===null)return '—';
+    if(Math.abs(v)<1e-14)return '0.000000';
+    const magnitude=Math.abs(v);
+    return (v<0?'−':signed?'+':'')+(magnitude<1e-5?magnitude.toExponential(3):magnitude.toFixed(6));
+  }
+  function showAtRadius(r) {
+    const {frame,config}=state;
+    const {actual,estimate,difference}=potentialPair(r);
+    state.resultRadius=r;
+    const text=r.toFixed(3);
+    $('resultRadius').value=text;
+    $('radiusSlider').value=text;
+    range($('radiusSlider'));
+    setText('trueAt','U('+text+')');
+    setText('estimatedAt','Û('+text+')');
+    setText('trueU',formatU(actual));
+    setText('estimatedU',estimate===null?'推定範囲外':formatU(estimate));
+    setText('finalDifference',formatU(difference,true));
+    const start=frame.radius[0]*R;
+    let expression, note;
+    if(estimate===null){
+      expression='r < '+start.toFixed(6);
+      note='推定した到達限界より内側は復元できません。';
+    } else if(r===R){
+      expression='Û(r) = 0';
+      note='r ≥ 4 では相互作用がないという設定です。';
+    } else if(r===start){
+      expression='Û(r̂₀) = E';
+      note='推定した到達限界における境界値です。';
+    } else {
+      const i=Inverse.interval(frame.radius,r/R);
+      const lo=frame.radius[i]*R,hi=frame.radius[i+1]*R;
+      const base=frame.potential[i]*config.energy;
+      const slope=(frame.potential[i+1]-frame.potential[i])*config.energy/(hi-lo);
+      expression='Û(r) ≈ '+formatU(base)+' '+(slope<0?'−':'+')+' '+formatU(Math.abs(slope))+' (r − '+lo.toFixed(6)+')';
+      note=lo.toFixed(6)+' ≤ r < '+hi.toFixed(6)+' での線形補間式（係数は丸めて表示）';
+    }
+    setText('estimatedExpression',expression);
+    setText('estimateDomain',note);
+  }
+  let renderedFrame;
+  function renderFinal() {
+    const {frame,index,frames,truth,config}=state;
+    const ready=!!frame && index===frames.length-1;
+    $('finalResult').hidden=!ready;
+    $('curve').classList.toggle('interactive',ready);
+    if(!ready){
+      renderedFrame=null;
+      return;
+    }
+    if(renderedFrame===frame)return;
+    renderedFrame=frame;
+    const rMin=Math.ceil(truth.r0*R*1000)/1000;
+    $('resultRadius').min=$('radiusSlider').min=rMin;
+    const initial=Math.max(2,Math.ceil((Math.max(truth.r0,frame.radius[0])*R+.05)*2)/2);
+    const r=Math.max(rMin,Math.min(R,state.resultRadius??initial));
+    setText('finalCondition',fields[config.key].name+'　E = '+config.energy.toFixed(1)+'　'+
+      countText(config.count)+' 発　'+methods[config.method]);
+    setText('trueExpression','U(r) = '+fields[config.key].formula);
+    setText('trueDomain','0 < r < 4 での解析式。r ≥ 4 では U(r) = 0。');
+    showAtRadius(r);
+    $('profileRows').replaceChildren();
+    for(let i=0;i<=8;i++){
+      const radius=R*(truth.r0+(1-truth.r0)*i/8);
+      const {actual,estimate,difference}=potentialPair(radius);
+      const row=$('profileRows').insertRow();
+      for(const item of [radius.toFixed(5),formatU(actual),formatU(estimate),formatU(difference,true)])
+        row.insertCell().textContent=item;
+    }
+  }
+  function selectRadius(value) {
+    if($('finalResult').hidden)return;
+    const r=Number.isFinite(value)?value:state.resultRadius;
+    showAtRadius(Math.min(R,Math.max(+$('resultRadius').min,Math.round(r*1000)/1000)));
+    drawCurve();
+  }
   function drawModel() {
     const args=[state.frame,state.reverse,state.paused?0:state.clock,state.config.method];
     Plots.drawModel($('net'),...args);
@@ -240,7 +332,7 @@
   function render() {
     const {index,frames,frame,config,reverse,truth}=state;
     const method=config.method,trace=frame?.trace,score=frame?.score;
-    scene();drawCurve();drawModel();Plots.drawLoss($('loss'),frames,index);
+    renderFinal();scene();drawCurve();drawModel();Plots.drawLoss($('loss'),frames,index);
     setText('rel',score?score.relative.toFixed(2)+'%':'—');
     setText('rmse',score?score.rmse.toFixed(4):'—');
     setText('angleRmse',score?score.angle.toFixed(2)+'°':'—');
@@ -380,7 +472,6 @@
       button.textContent=methods[row.method];
       button.onclick=()=>{
         $('method').value=row.method;run({reuse:true,instant:true});
-        $('reconTitle').scrollIntoView({behavior:reduced?'instant':'smooth',block:'start'});
       };
       tr.insertCell().append(button);
       const values=[row.relative.toFixed(3)+'%',row.rmse.toFixed(5),row.angle.toFixed(3)+'°',row.r0.toFixed(4)];
@@ -404,11 +495,15 @@
     } else if(kind==='cross-section'){
       rows.push(['chi_from_deg','chi_to_deg','particles','d_sigma_d_chi_per_rad','particles_at_or_above','sigma_at_or_above','b_from_tail']);
       Physics.angularBins(data.measured).forEach(v=>rows.push([v.lower,v.upper,v.count,v.density,v.tail,v.sigma,v.b]));
+    } else if(kind==='knots'){
+      rows.push(['step','point','r','U_estimate']);
+      frame.radius.forEach((r,i)=>rows.push([state.index,i,r*R,frame.potential[i]*c.energy]));
     } else if(kind==='potential'){
-      rows.push(['step','r','U_true','U_estimate','U_estimate_capped_for_score','r0_true','r0_estimate']);
+      rows.push(['step','r','U_true','U_estimate','U_estimate_capped_for_score','r0_true','r0_estimate','U_estimate_minus_true']);
       truth.potential.forEach((v,i)=>{
         const r=truth.r0+(1-truth.r0)*i/M,u=Inverse.atRadius(frame,r)*c.energy;
-        rows.push([state.index,r*R,v*c.energy,r<frame.radius[0]?'':u,u,truth.r0*R,frame.radius[0]*R]);
+        rows.push([state.index,r*R,v*c.energy,r<frame.radius[0]?'':u,u,truth.r0*R,frame.radius[0]*R,
+          r<frame.radius[0]?'':u-v*c.energy]);
       });
     } else if(kind==='history'){
       rows.push(['step','samples','loss','gradient_norm_nn','relative_L2_pct','U_over_E_RMSE','chi_RMSE_deg','r0_estimate']);
@@ -460,6 +555,7 @@
     symbol('expand',active?'collapse':'expand',active?'元の大きさに戻す':'散乱実験を拡大');
     document.querySelector('.setup').inert=active;
     document.querySelector('.analysis').inert=active;
+    $('finalResult').inert=active;
     document.querySelector('.comparison').inert=active;
     document.querySelector('.site-head').inert=active;
     document.querySelector('footer').inert=active;
@@ -548,6 +644,14 @@
   };
   $('curve').onpointermove=e=>{state.hover=e.clientX-$('curve').getBoundingClientRect().left;drawCurve();};
   $('curve').onpointerleave=()=>{state.hover=null;drawCurve();};
+  $('curve').onclick=e=>{
+    if(radiusForPixel&&!$('finalResult').hidden)selectRadius(radiusForPixel(e.clientX-$('curve').getBoundingClientRect().left));
+  };
+  $('radiusSlider').oninput=()=>selectRadius(+$('radiusSlider').value);
+  $('resultRadius').onchange=()=>selectRadius($('resultRadius').valueAsNumber);
+  $('resultRadius').onkeydown=e=>{if(e.key==='Enter')$('resultRadius').blur();};
+  $('saveProfile').onclick=()=>download('potential');
+  $('saveKnots').onclick=()=>download('knots');
   $('replay').onclick=()=>['training','review'].includes(state.phase)?togglePause():train();
   $('epoch').oninput=()=>scrub(+$('epoch').value);
   $('detailEpoch').oninput=()=>scrub(+$('detailEpoch').value);

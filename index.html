@@ -136,6 +136,44 @@
         <div class="note-row"><span id="gradient"></span><button class="text-button" id="toggleFlow">順伝播を表示</button></div>
       </section>
     </div>
+    <section class="panel final-result" id="finalResult" aria-labelledby="finalTitle" hidden>
+      <div class="panel-head">
+        <h2 id="finalTitle"><i data-icon="curve"></i>最終結果</h2>
+        <span id="finalCondition"></span>
+        <button class="text-button" id="saveProfile"><i data-icon="download"></i>比較表を CSV 保存</button>
+      </div>
+      <div class="radius-control">
+        <label for="resultRadius">半径 <em>r</em></label>
+        <input type="number" id="resultRadius" step="0.001" max="4" inputmode="decimal">
+        <input type="range" id="radiusSlider" aria-label="比較する半径" step="0.001" max="4">
+        <span>差 <em>Û − U</em> <output id="finalDifference" for="radiusSlider resultRadius"></output></span>
+      </div>
+      <div class="potentials">
+        <div class="actual">
+          <h3><b class="sample gold"></b>真のポテンシャル <em>U(r)</em></h3>
+          <div class="reading"><em id="trueAt"></em> = <output id="trueU" for="radiusSlider resultRadius"></output></div>
+          <div class="expression" id="trueExpression"></div>
+          <p id="trueDomain"></p>
+        </div>
+        <div class="estimated">
+          <h3><b class="sample"></b>推定したポテンシャル <em>Û(r)</em></h3>
+          <div class="reading"><em id="estimatedAt"></em> = <output id="estimatedU" for="radiusSlider resultRadius"></output></div>
+          <div class="expression" id="estimatedExpression"></div>
+          <p id="estimateDomain"></p>
+        </div>
+      </div>
+      <details id="profileTable">
+        <summary>半径ごとの値を比較する</summary>
+        <table aria-label="最終的なポテンシャルの比較">
+          <thead><tr><th>半径 <em>r</em></th><th>真値 <em>U</em></th><th>推定値 <em>Û</em></th><th>差 <em>Û − U</em></th></tr></thead>
+          <tbody id="profileRows"></tbody>
+        </table>
+        <div class="profile-note">
+          <span>「—」は推定範囲外です。推定曲線は隣り合う計算点を直線で結んでいます。</span>
+          <button id="saveKnots" class="text-button"><i data-icon="download"></i>推定曲線の全161点を CSV 保存</button>
+        </div>
+      </details>
+    </section>
     <section class="panel comparison" aria-labelledby="compareTitle">
       <div class="panel-head">
         <h2 id="compareTitle"><i data-icon="bars"></i>手法の比較</h2>
@@ -181,6 +219,7 @@
         <li>発射数と真のポテンシャルを選んで「散乱を開始」を押します。初期画面の実行例も、このブラウザで計算しています。</li>
         <li>「軌道」では各粒子の散乱面を重ねて表示します。発射中は最大1,500発、静止した軌跡は最大34本を描き、推定には全粒子を使います。金色の試験粒子の衝突径数 b はスライダーで動かせます。この粒子は集計に含みません。</li>
         <li>「角度分布」と「偏向関数」で学習に使う情報を確認します。学習のスライダーを戻すと、各段階の復元曲線が現れます。</li>
+        <li>「最終結果」で半径 r を指定すると、真の U(r) と推定した Û(r)、その差を入射エネルギーと同じ単位で確認できます。復元グラフをタップしても半径を選べます。推定式は選択した半径を挟む2点の線形補間で、表示する係数は丸めています。</li>
         <li>「すべて比較」で同じデータを使って各手法を採点します。詳細設定でノイズや乱数シードを変えて、結果の揺らぎも試せます。</li>
       </ol>
       <h3>角度だけで衝突径数が分かる理由</h3>

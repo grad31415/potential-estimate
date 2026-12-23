@@ -252,21 +252,23 @@
     for(let r=Math.floor(minR)+1;r<R;r++) if (r-minR>.32) xticks.push(r);
     xticks.push(R);
     const x=r=>left+(r-minR)*(right-left)/(R-minR);
-    const value=r=>fieldAt(config.key,r)/config.energy;
-    const estimate=r=>atRadius(frame,r/R);
-    let max=1, min=0, ticks=[0,.25,.5,.75,1];
+    const value=r=>fieldAt(config.key,r);
+    const estimate=r=>config.energy*atRadius(frame,r/R);
+    const firstEstimate=frame?frame.radius[0]*R:Infinity;
+    const firstCommon=Math.max(firstEstimate,r0);
+    let max=config.energy, min=0, ticks=[0,.25,.5,.75,1].map(f=>f*max);
     if (delta && frame) {
       let m=0;
-      for(let i=0;i<=M;i++) {
-        const r=r0+(R-r0)*i/M;
+      for(let i=0;i<=400;i++) {
+        const r=firstCommon+(R-firstCommon)*i/400;
         m=Math.max(m,Math.abs(estimate(r)-value(r)));
       }
       max=Math.max(.0001,Number((1.08*m).toPrecision(2)));
       min=-max; ticks=[min,0,max];
     }
     const y=v=>bottom-(v-min)*(bottom-top)/(max-min);
-    drawGrid(c,x,y,xticks,ticks,r=>String(r),v=>delta?String(v):v.toFixed(2).replace(/00$/,'0'),
-      ' r',delta?'Δ(U/E)':'U(r) / E',w<420?11:12);
+    drawGrid(c,x,y,xticks,ticks,r=>String(r),v=>String(v),
+      ' r',delta?'Û(r) − U(r)':'U(r)',w<420?11:12);
     c.save();
     c.beginPath();c.rect(left,top,x(r0)-left,bottom-top);c.clip();
     c.fillStyle='#222d3a8f';c.fillRect(left,top,x(r0)-left,bottom-top);
@@ -278,11 +280,11 @@
     if (delta && frame) {
       line(c,x(r0),y(0),right,y(0),'#6c8198');
       stroke(c,Array.from({length:401},(_,i)=>{
-        const r=r0+(R-r0)*i/400;return [x(r),y(estimate(r)-value(r))];
+        const r=firstCommon+(R-firstCommon)*i/400;return [x(r),y(estimate(r)-value(r))];
       }),teal,2);
     } else {
       if (frame && showEstimate) {
-        const points=Array.from(frame.radius,(r,i)=>[x(r*R),y(frame.potential[i])]);
+        const points=Array.from(frame.radius,(r,i)=>[x(r*R),y(frame.potential[i]*config.energy)]);
         const fill=c.createLinearGradient(0,top,0,bottom);
         fill.addColorStop(0,'#43dfbf2d');fill.addColorStop(1,'#43dfbf04');
         c.beginPath();c.moveTo(points[0][0],bottom);
@@ -292,12 +294,21 @@
         dot(c,...points[0],3.2,teal);
       }
       if (showTruth) {
-        const points=Array.from(truth.potential,(v,i)=>[x(r0+(R-r0)*i/M),y(v)]);
+        const points=Array.from(truth.potential,(v,i)=>[x(r0+(R-r0)*i/M),y(v*config.energy)]);
         stroke(c,points,'#15202a',3.6,true);
         stroke(c,points,gold,2.1,true);
       }
     }
     c.restore();
+    const picked=frame && state.index===state.frames.length-1?state.resultRadius:null;
+    if(frame && picked!=null && picked>=r0 && picked<=R){
+      c.setLineDash([3,4]);line(c,x(picked),top,x(picked),bottom,'#879bb8');c.setLineDash([]);
+      if(!delta&&showTruth)dot(c,x(picked),y(value(picked)),4.6,gold);
+      if(picked>=firstCommon && (delta||showEstimate)){
+        const py=y(estimate(picked)-(delta?value(picked):0));
+        dot(c,x(picked),py,3.5,'#0a101a');dot(c,x(picked),py,2.6,teal);
+      }
+    }
     tip.hidden=true;
     if (hover!=null && hover>=left && hover<=right) {
       const r=minR+(hover-left)*(R-minR)/(right-left);
@@ -316,6 +327,7 @@
       tip.style.left=Math.max(0,Math.min(w-tip.offsetWidth,hover>w/2?hover-tip.offsetWidth-10:hover+10))+'px';
       tip.style.top=(top+4)+'px';
     }
+    return pixel=>minR+(pixel-left)*(R-minR)/(right-left);
   }
 
   function drawData(canvas, state, n) {

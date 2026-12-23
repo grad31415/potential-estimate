@@ -119,16 +119,22 @@
     }
     return radialProfile(logs, Math.exp(logs[1] + d[1] - 1) / M);
   }
-  function atRadius(profile, r) {
-    const { radius, potential } = profile;
-    if (r <= radius[0]) return 1;
-    if (r >= 1) return 0;
+  // Choose the same interval for the graph, numerical score and displayed
+  // local formula. Equal radii can occur after the monotonic projection.
+  function interval(radius, r) {
     let a = 0, b = M;
     while (a + 1 < b) {
       const mid = (a + b) >>> 1;
       if (radius[mid] <= r) a = mid;
       else b = mid;
     }
+    return a;
+  }
+  function atRadius(profile, r) {
+    const { radius, potential } = profile;
+    if (r <= radius[0]) return 1;
+    if (r >= 1) return 0;
+    const a = interval(radius, r), b = a+1;
     return potential[a] + (potential[b] - potential[a]) * (r - radius[a]) / (radius[b] - radius[a]);
   }
 
@@ -401,7 +407,7 @@
     };
   }
 
-  const api = { M, methods, observations, solve, score, atRadius, firsov, integrateDensity,
+  const api = { M, methods, observations, solve, score, atRadius, interval, firsov, integrateDensity,
     scatterFromDensity, objective, network, isotonic };
   if (typeof module !== 'undefined') module.exports = api;
   else root.Inverse = api;

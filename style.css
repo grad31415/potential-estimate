@@ -94,7 +94,7 @@ input[type=range]{--accent:var(--teal);--pos:50%;height:24px;width:100%;appearan
 .tail{margin-left:auto}
 .tail strong{font:600 14px var(--mono);color:var(--teal)}
 #cutoff input{max-width:210px}
-#beam.interactive{cursor:crosshair}
+#beam.interactive,#curve.interactive{cursor:crosshair}
 input[type=range]::-webkit-slider-runnable-track{height:4px;background:linear-gradient(to right,var(--accent) var(--pos),#2c394b var(--pos));border-radius:6px}
 input[type=range]::-moz-range-track{height:4px;background:linear-gradient(to right,var(--accent) var(--pos),#2c394b var(--pos));border-radius:6px}
 input[type=range]::-webkit-slider-thumb{appearance:none;border:0;width:13px;height:13px;border-radius:50%;background:var(--accent);margin-top:-4.5px;box-shadow:0 0 0 4px #90fff00b}
@@ -126,6 +126,31 @@ select:hover,.form-row input:hover,.num:hover{border-color:#45607c}
 .note-row{margin:0 22px 9px;min-height:38px;gap:4px;justify-content:space-between}
 .text-button{color:var(--teal);font-size:12px;white-space:nowrap;min-height:32px}
 .text-button:hover{color:#b4f8ea}
+.final-result{margin-bottom:20px;scroll-margin-block:14px}
+#finalCondition,.potentials p{color:var(--muted);font-size:12px}
+#saveProfile{margin-left:auto}
+#saveProfile svg{width:15px;height:15px}
+.radius-control{display:flex;align-items:center;gap:14px;background:#0c1521;border-block:1px solid var(--stroke);padding:10px 22px;color:#cbd7e4;font-size:13px}
+.radius-control input[type=number]{font:15px var(--mono);text-align:center;color:var(--ink);border:1px solid #344459;border-radius:7px;width:86px;padding:7px 4px;background:#152233}
+.radius-control input[type=range]{flex:1;margin-inline:4px 16px}
+.radius-control output{display:inline-block;min-width:95px;font:15px var(--mono);text-align:right;color:var(--ink)}
+.potentials{display:grid;grid-template-columns:1fr 1fr}
+.potentials>div{min-width:0;padding:20px 24px}
+.potentials .actual{--series:var(--gold)}
+.potentials .estimated{--series:var(--teal);border-left:1px solid var(--stroke)}
+.potentials h3{display:flex;align-items:center;gap:8px;color:#d4dfeb;font-size:14px;font-weight:550}
+.reading{margin:9px 0 11px;font-size:18px;color:var(--series)}
+.reading output{font:600 24px var(--mono);margin-left:4px}
+.expression{font:18px/1.55 Cambria,Georgia,serif;min-height:34px;overflow-wrap:anywhere}
+.potentials p{margin-top:5px;line-height:1.6}
+#profileTable{border-top:1px solid var(--stroke);font-size:13px}
+#profileTable summary{padding:14px 22px;color:#bacadd;cursor:pointer}
+#profileTable summary:hover{color:var(--teal)}
+#profileTable td{padding-block:10px}
+#profileTable td:nth-child(2){color:var(--gold)}
+#profileTable td:nth-child(3){color:var(--teal)}
+.profile-note{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px;color:var(--muted);font-size:12px;line-height:1.7;padding:10px 16px;border-top:1px solid var(--stroke)}
+.profile-note svg{width:15px;height:15px}
 #learner{margin-left:auto;color:var(--muted);font-size:12px}
 .training-view{display:grid;grid-template-columns:1.13fr 1fr;height:216px;margin:0 20px;gap:20px;position:relative}
 .training-view>div:not(.overlay){min-width:0;display:flex;flex-direction:column}
@@ -178,6 +203,9 @@ dialog.wide{width:min(690px,94%)}
   .stage{min-height:392px}.chart,.training-view{height:245px}.training-view canvas{height:217px}
 }
 @media(max-width:1160px){
+  .final-result{margin-bottom:14px}
+  .potentials>div{padding:16px}
+  .expression{font-size:16px}
   .wrap{width:96%}.experiment,.analysis{gap:14px;margin-bottom:14px}
   .panel-head{padding-inline:16px;gap:10px}.transport{padding-inline:16px}
   .probe{gap:9px;padding-left:14px;margin-left:4px}
@@ -201,6 +229,19 @@ dialog.wide{width:min(690px,94%)}
   td,th{padding-inline:10px}
 }
 @media(max-width:760px){
+  .final-result .panel-head{padding-block:10px;flex-wrap:wrap;gap:3px}
+  #finalCondition{order:3;flex-basis:100%}
+  .potentials{grid-template-columns:1fr}
+  .potentials .estimated{border-left:none;border-top:1px solid var(--stroke)}
+  .radius-control{display:grid;grid-template-columns:auto auto 1fr;gap:6px;padding-inline:14px}
+  .radius-control input[type=number]{font-size:16px;width:70px}
+  .radius-control span{text-align:right;white-space:nowrap}
+  .radius-control input[type=range]{grid-row:2;grid-column:1/-1;margin-inline:0}
+  .radius-control output{font-size:13px;min-width:0}
+  .reading output{font-size:21px}
+  .expression{min-height:0}
+  #profileTable summary{padding-inline:14px}
+  #profileTable :is(th,td){font-size:clamp(11px,3vw,13px);padding-inline:4px;white-space:nowrap}
   .wrap{width:min(96%,640px)}.nav{height:60px;gap:10px}
   .brand{font-size:22px}.brand img{margin-right:7px;width:31px}
   nav{gap:14px}nav .plain{font-size:12px;gap:6px}
