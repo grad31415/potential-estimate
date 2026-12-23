@@ -2,6 +2,7 @@
   'use strict';
   const { R, fieldAt, trajectory, closest, deflection } = Physics;
   const { M, atRadius } = Inverse;
+  const { t, particles } = I18n;
   const teal = '#50e0c2', gold = '#ffbc63', violet = '#be9afd';
   const muted = '#96aabe', gridColor = '#263345', tau = 2 * Math.PI;
   const mono = 'Consolas,monospace', sans = '"Segoe UI","Yu Gothic UI",sans-serif';
@@ -273,7 +274,7 @@
     c.beginPath();c.rect(left,top,x(r0)-left,bottom-top);c.clip();
     c.fillStyle='#222d3a8f';c.fillRect(left,top,x(r0)-left,bottom-top);
     for(let i=left-200;i<=x(r0);i+=8) line(c,i,top,i+bottom-top,bottom,'#61718433');
-    if(x(r0)-left>49) label(c,'到達不可',(left+x(r0))/2,(top+bottom)/2,muted,'center',11,sans);
+    if(x(r0)-left>t(49,68)) label(c,t('到達不可','Unreachable'),(left+x(r0))/2,(top+bottom)/2,muted,'center',11,sans);
     c.restore();
     line(c,x(r0),top,x(r0),bottom,'#61738e');
     c.save();c.beginPath();c.rect(left,top-2,right-left,bottom-top+4);c.clip();
@@ -314,13 +315,13 @@
       const r=minR+(hover-left)*(R-minR)/(right-left);
       line(c,hover,top,hover,bottom,'#859ab9');
       const lines=['r = '+r.toFixed(3)];
-      if (r<r0) lines.push('到達不可');
+      if (r<r0) lines.push(t('到達不可','Unreachable'));
       else {
-        if (showTruth||delta) lines.push('真値　 '+value(r).toFixed(5));
+        if (showTruth||delta) lines.push(t('真値　 ','True     ')+value(r).toFixed(5));
         if (frame && (showEstimate||delta)) {
           const inside=r/R<frame.radius[0];
-          lines.push('推定値 '+(inside?'範囲外':estimate(r).toFixed(5)));
-          if (!inside && (showTruth||delta)) lines.push('差　　 '+(estimate(r)-value(r)).toFixed(5));
+          lines.push(t('推定値 ','Estimate ')+(inside?t('範囲外','Out of range'):estimate(r).toFixed(5)));
+          if (!inside && (showTruth||delta)) lines.push(t('差　　 ','Diff.    ')+(estimate(r)-value(r)).toFixed(5));
         }
       }
       tip.innerText=lines.join('\n');tip.hidden=false;
@@ -333,34 +334,35 @@
   function drawData(canvas, state, n) {
     const {ctx:c,w,h}=surface(canvas);
     if (!w || !h || !state.data || !n) return;
-    const l=55,r=w-36,t=74,b=h-37;
+    const l=55,r=w-36,top=w<440?90:74,b=h-37;
+    const legendY=w<440?top-36:top-18;
     const x=v=>l+(r-l)*v;
     if(state.view==='hist'){
       const rows=Physics.angularBins(state.data.measured,n);
       const bins=rows.length,max=Math.ceil(Math.max(...rows.map(row=>row.count))/4)*4;
-      const y=v=>b-(b-t)*v/max;
+      const y=v=>b-(b-top)*v/max;
       const ticks=w<375?[0,1/3,2/3,1]:[0,1/6,2/6,3/6,4/6,5/6,1];
       drawGrid(c,x,y,ticks,[0,max/4,max/2,max*.75,max],
-        x=>Math.round(x*180)+'°',v=>v,'','粒子数（発）',11);
+        x=>Math.round(x*180)+'°',v=>v,'',t('粒子数（発）','Particles'),11);
       label(c,'χ',r+23,b+16,muted,'center',13,sans);
-      const fill=c.createLinearGradient(0,t,0,b);
+      const fill=c.createLinearGradient(0,top,0,b);
       fill.addColorStop(0,teal);fill.addColorStop(1,'#36b9ab');
       const selected=rows[state.threshold/5];
       const start=x(state.threshold/180);
-      c.fillStyle='#28bda710';c.fillRect(start,t,r-start,b-t);
+      c.fillStyle='#28bda710';c.fillRect(start,top,r-start,b-top);
       rows.forEach(({count,lower},i)=>{
         c.fillStyle=lower>=state.threshold?fill:'#475b74';
         const height=count ? Math.max(1,b-y(count)) : 0;
         c.fillRect(x(i/bins)+.8,b-height,(r-l)/bins-1.6,height);
       });
-      c.setLineDash([3,4]);line(c,start,t,start,b,gold,1.7);c.setLineDash([]);
-      arrow(c,start,t,Math.PI/2,gold,4);
-      label(c,'χ ≥ '+state.threshold+'°    '+selected.tail.toLocaleString('ja-JP')+' 発',r,t-19,teal,'right',w<420?12:14,sans);
+      c.setLineDash([3,4]);line(c,start,top,start,b,gold,1.7);c.setLineDash([]);
+      arrow(c,start,top,Math.PI/2,gold,4);
+      label(c,'χ ≥ '+state.threshold+'°    '+particles(selected.tail),r,legendY,teal,'right',w<420?12:14,sans);
       return selected;
     } else {
-      const y=v=>b-(b-t)*v;
+      const y=v=>b-(b-top)*v;
       drawGrid(c,x,y,[0,.25,.5,.75,1],[0,.25,.5,.75,1],x=>x*R,
-        v=>v*180+'°',' b','散乱角 χ',11);
+        v=>v*180+'°',' b',t('散乱角 χ','Scattering angle χ'),11);
       const data = n===state.data.x.length ? state.points :
         Inverse.observations(state.data.measured.slice(0,n),state.config.mode==='paired'?state.data.x.slice(0,n):null);
       if (state.showTruth) stroke(c,Array.from(state.truth.angles,(v,i)=>[x(i/M),y(v)]),gold,1.8,true);
@@ -368,10 +370,10 @@
       for(let i=0;i<data.length;i+=step) dot(c,x(data[i].x),y(data[i].y),1.9,'#ccd9ed86');
       if(state.frame && state.showEstimate)
         stroke(c,Array.from(state.frame.angles,(v,i)=>[x(i/M),y(v)]),teal,2.1);
-      const gap=w<355?49:62, font=w<355?11:12;
-      label(c,'● 観測',r,t-18,'#ccd9ed','right',font,sans);
-      if(state.showTruth)label(c,'┄ 真値',r-gap,t-18,gold,'right',font,sans);
-      if(state.frame&&state.showEstimate)label(c,'━ 推定',r-2*gap,t-18,teal,'right',font,sans);
+      const gap=w<355?55:80, font=w<355?11:12;
+      label(c,t('● 観測','● Data'),r,legendY,'#ccd9ed','right',font,sans);
+      if(state.showTruth)label(c,t('┄ 真値','┄ True'),r-gap,legendY,gold,'right',font,sans);
+      if(state.frame&&state.showEstimate)label(c,t('━ 推定',w<355?'━ Est.':'━ Estimate'),r-2*gap,legendY,teal,'right',font,sans);
     }
   }
 
@@ -445,7 +447,7 @@
         c.globalAlpha=1;
         dot(c,dx,dy,r,l===0||l===3?teal:'#a4bddf',true);
       }
-      label(c,large&&l>0&&l<3?'隠れ層 '+labels[l]:labels[l],x(l),h-11,muted,'center',large?13:11,sans);
+      label(c,large&&l>0&&l<3?t('隠れ層 '+labels[l],labels[l]+' units'):labels[l],x(l),h-11,muted,'center',large?13:11,sans);
     });
   }
   function drawModel(canvas, frame, reverse, time, method, large=false) {
@@ -461,7 +463,7 @@
         c.fillStyle=v>=0?teal:violet;
         c.fillRect(x(i/20)+1,y(0),(w-30)/20-2,y(v/m)-y(0));
       });
-      label(c,'基底係数 1 – 20',w/2,h-10,muted,'center',12,sans);
+      label(c,t('基底係数 1 – 20','Basis weights 1–20'),w/2,h-10,muted,'center',12,sans);
     } else if(method==='boost'){
       const m=Math.max(1e-10,...trace.leaves.map(l=>Math.abs(l.value)));
       line(c,15,y(0),w-15,y(0),gridColor);
@@ -472,11 +474,11 @@
         line(c,l,e,r,e,value>=0?teal:violet,2);
         line(c,l,12,l,h-34,gridColor);
       });
-      label(c,'葉ごとの補正量  /  b',w/2,h-10,muted,'center',12,sans);
+      label(c,t('葉ごとの補正量  /  b','Leaf correction vs. b'),w/2,h-10,muted,'center',12,sans);
     } else {
       for(let i=0;i<=4;i++) line(c,x(i/4),10,x(i/4),h-32,gridColor);
       stroke(c,Array.from(frame.angles,(v,i)=>[x(i/M),y(2*v-1)]),teal,2.4);
-      label(c,'観測から得た χ(b)',w/2,h-10,muted,'center',12,sans);
+      label(c,t('観測から得た χ(b)','Observed χ(b)'),w/2,h-10,muted,'center',12,sans);
     }
   }
   root.Plots={prepare,setProbe,drawBeam,drawData,drawCurve,drawModel,drawLoss};

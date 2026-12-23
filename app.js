@@ -34,8 +34,19 @@
     el.innerHTML=icon(key);el.title=title;el.setAttribute('aria-label',title);
   }
   const { R, fields } = Physics, { methods, M } = Inverse;
-  const names={mlp:'MLP · Adam',fourier:'Fourier · Adam',physics:'物理制約 · Adam',boost:'勾配ブースティング',ridge:'RBF · 共役勾配法',direct:'Firsov 反転'};
-  const countText=n=>n.toLocaleString('ja-JP');
+  const { t, number:countText, particles } = I18n;
+  const fieldNames={gaussian:'Gaussian',exponential:'Exponential',power:'Inverse square',broad:'Polynomial'};
+  const methodNames={
+    mlp:'Neural network (MLP)',physics:'Physics-constrained NN',fourier:'Fourier feature NN',
+    boost:'Gradient-boosted trees',ridge:'RBF ridge regression',direct:'Firsov inversion (no training)'
+  };
+  const fieldName=key=>t(fields[key].name,fieldNames[key]);
+  const methodName=key=>t(methods[key],methodNames[key]);
+  const learnerName=key=>({
+    mlp:'MLP · Adam',fourier:'Fourier · Adam',physics:t('物理制約 · Adam','Physics NN · Adam'),
+    boost:t('勾配ブースティング','Gradient boosting'),ridge:t('RBF · 共役勾配法','RBF · Conjugate gradient'),
+    direct:t('Firsov 反転','Firsov inversion')
+  })[key];
   const sci=n=>n.toExponential(2);
   const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
   const state={
@@ -49,8 +60,8 @@
   function range(el) {
     el.style.setProperty('--pos',100*(+el.value-el.min)/Math.max(1,el.max-el.min)+'%');
   }
-  for(const key in fields) $('field').add(new Option(fields[key].name,key));
-  for(const key in methods) $('method').add(new Option(methods[key],key));
+  for(const key in fields) $('field').add(new Option(fieldName(key),key));
+  for(const key in methods) $('method').add(new Option(methodName(key),key));
   function sliderPosition(n) {
     return n<=1000?Math.log10(n/10)*250:500+500*Math.log(n/1000)/Math.log(50);
   }
@@ -109,49 +120,65 @@
   function working() { return ['scatter','training','busy','compare'].includes(state.phase); }
   function setPhase(phase) {
     state.phase=phase;
+    $('runBar').style.width='0%';
+    renderPhase();
+  }
+  function renderPhase() {
+    const {phase,config}=state;
     const busy=working(),playing=phase==='scatter'||phase==='training';
-    const titles={idle:'待機中',sample:'実行例',busy:'計算中',scatter:'散乱中',training:state.config.method==='direct'?'反転中':'学習中',done:'完了',review:'一時停止',compare:'比較中'};
+    const titles={
+      idle:t('待機中','Ready'),sample:t('実行例','Example'),busy:t('計算中','Computing'),
+      scatter:t('散乱中','Scattering'),training:config.method==='direct'?t('反転中','Inverting'):t('学習中','Training'),
+      done:t('完了','Complete'),review:t('一時停止','Paused'),compare:t('比較中','Comparing')
+    };
     setText('status',titles[phase]);
     $('status').classList.toggle('busy',busy);
     $('fields').disabled=busy&&phase!=='training';
     $('launch').disabled=busy&&!playing;
     $('launch').classList.toggle('skip',playing);
-    $('launch').innerHTML=playing?icon('skip')+'結果まで進む':icon('play')+(busy?'計算中…':'散乱を開始');
+    $('launch').innerHTML=playing?icon('skip')+t('結果まで進む','Skip to results'):
+      icon('play')+(busy?t('計算中…','Computing…'):t('散乱を開始','Run experiment'));
     $('compare').disabled=busy||!state.frame;
     $('save').disabled=busy||!state.frame;
     $('share').disabled=busy;
     $('rows').querySelectorAll('button').forEach(b=>b.disabled=busy);
-    $('runBar').style.width='0%';
     updatePlayback();
   }
   function updatePlayback() {
-    symbol('pause',state.paused?'play':'pause',state.paused?'再生':'一時停止');
+    symbol('pause',state.paused?'play':'pause',state.paused?t('再生','Play'):t('一時停止','Pause'));
     const train=['training','review'].includes(state.phase);
-    symbol('replay',train&&!state.paused?'pause':train?'play':'replay',train&&!state.paused?'学習を一時停止':train?'学習を再開':'学習を再生');
+    symbol('replay',train&&!state.paused?'pause':train?'play':'replay',train&&!state.paused?t('学習を一時停止','Pause training'):train?t('学習を再開','Resume training'):t('学習を再生','Replay training'));
     for(const id of ['replay','epoch','inspect']) $(id).disabled=!state.frame || ['busy','compare'].includes(state.phase);
     $('plotMode').disabled=!state.frame;
   }
   function fail(error) {
     console.error(error);
     setPhase('idle');
-    setText('error','計算を完了できませんでした。条件を確認して再実行してください。 '+error.message);
+    updateCompareHint();
+    state.error=error.message;
     $('error').hidden=false;
+    showError();
+  }
+  function showError() {
+    setText('error',t('計算を完了できませんでした。条件を確認して再実行してください。 ',
+      'Calculation failed. Check the settings and try again. ')+state.error);
   }
   const dataForFit=()=>[state.data.measured,state.config.mode==='paired'?state.data.x:null];
   function resetData(cfg,keep=false) {
     $('error').hidden=true;
+    setText('announcement','');
     const updateTracks=!state.config||state.config.key!==cfg.key||state.config.energy!==cfg.energy||state.data;
     state.config=cfg;
     state.truth=Physics.truth(cfg.key,cfg.energy,M);
     state.frames=state.frame=null;
     state.index=0;state.seen=0;state.elapsed=0;
     state.delta=false;
-    setText('plotMode','差を表示');
+    updatePlotMode();
     if(!keep) {
       state.resultRadius=null;
-      state.scores=null;
+      state.scores=state.comparing=null;
       $('comparison').hidden=true;
-      setText('compareHint','同じ散乱データで全6手法を検証');
+      updateCompareHint();
       setText('rows','');
       state.data=state.points=state.burst=null;
       if(updateTracks) Plots.prepare(cfg,null);
@@ -195,10 +222,15 @@
     setPhase(sample?'sample':'done');
     if(state.scores)renderTable();
     render();
-    setText('announcement','推定完了。相対 L² 誤差 '+state.frame.score.relative.toFixed(2)+' パーセント');
+    announceResult();
     if(!sample && !document.querySelector('dialog[open],.chamber.expanded')){
       $('finalResult').scrollIntoView({block:'nearest',behavior:reduced?'instant':'smooth'});
     }
+  }
+  function announceResult() {
+    const pct=state.frame.score.relative.toFixed(2);
+    setText('announcement',t('推定完了。相対 L² 誤差 '+pct+' パーセント',
+      'Estimation complete. Relative L² error is '+pct+' percent.'));
   }
   function train() {
     state.elapsed=0;state.seen=state.config.count;state.index=0;state.frame=state.frames[0];
@@ -206,23 +238,29 @@
   }
   function scene() {
     const {view,config,seen,phase}=state;
-    const caption=phase==='scatter'&&view==='paths'&&config.count>1500?'　（代表 1,500 発）':'';
-    const count=countText(seen)+' / '+countText(config.count)+caption;
+    const caption=phase==='scatter'&&view==='paths'&&config.count>1500?
+      t('（代表 1,500 発）','(1,500 shown)'):'';
+    const count=countText(seen)+' / '+particles(config.count)+caption;
     if($('counter').dataset.value!==phase+count){
       $('counter').dataset.value=phase+count;
-      $('counter').innerHTML=phase==='idle'?'':('<b>'+countText(seen)+'</b> / '+countText(config.count)+' 発'+caption);
+      $('counter').innerHTML=phase==='idle'?'':('<b>'+countText(seen)+'</b> / '+particles(config.count)+(caption?' <span>'+caption+'</span>':''));
     }
     $('emptyScene').hidden=view==='paths'||seen>0;
     $('probe').hidden=view!=='paths';
     $('cutoff').hidden=view!=='hist';
     $('beam').classList.toggle('interactive',view==='hist');
     $('sceneNote').hidden=view!=='angles';
-    $('beam').setAttribute('aria-label',{paths:'代表軌道と金色の試験粒子',hist:'5度ごとの測定粒子数',angles:'衝突径数と散乱角の関係'}[view]);
+    $('beam').setAttribute('aria-label',{
+      paths:t('代表軌道と金色の試験粒子','Sample trajectories and the gold probe'),
+      hist:t('5度ごとの測定粒子数','Particle counts in 5° bins'),
+      angles:t('衝突径数と散乱角の関係','Scattering angle versus impact parameter')
+    }[view]);
     if(view==='paths') Plots.drawBeam($('beam'),state.clock,phase==='scatter'?state.burst:null,state.elapsed/3600);
     else {
       const known=config.mode==='paired';
-      setText('sceneNote',view==='hist'?'散乱角を 5° ごとに集計':
-        (known?'各粒子の b を使用':'角度の順位から b を推定')+(seen>4000?'（点は間引き表示）':''));
+      setText('sceneNote',view==='hist'?t('散乱角を 5° ごとに集計','Angles grouped in 5° bins'):
+        (known?t('各粒子の b を使用','Measured b for each particle'):t('角度の順位から b を推定','Estimated b from angle ranks'))+
+        (seen>4000?t('（点は間引き表示）',' (sample of points shown)'):''));
       const selected=Plots.drawData($('beam'),state,seen);
       if(view==='hist'){
         setText('areaVal',selected?selected.sigma.toFixed(2):'—');
@@ -259,26 +297,28 @@
     setText('trueAt','U('+text+')');
     setText('estimatedAt','Û('+text+')');
     setText('trueU',formatU(actual));
-    setText('estimatedU',estimate===null?'推定範囲外':formatU(estimate));
+    setText('estimatedU',estimate===null?t('推定範囲外','Out of range'):formatU(estimate));
     setText('finalDifference',formatU(difference,true));
     const start=frame.radius[0]*R;
     let expression, note;
     if(estimate===null){
       expression='r < '+start.toFixed(6);
-      note='推定した到達限界より内側は復元できません。';
+      note=t('推定した到達限界より内側は復元できません。','No estimate is available below the inferred turning radius.');
     } else if(r===R){
       expression='Û(r) = 0';
-      note='r ≥ 4 では相互作用がないという設定です。';
+      note=t('r ≥ 4 では相互作用がないという設定です。','The model assumes no interaction for r ≥ 4.');
     } else if(r===start){
       expression='Û(r̂₀) = E';
-      note='推定した到達限界における境界値です。';
+      note=t('推定した到達限界における境界値です。','Boundary value at the estimated turning radius.');
     } else {
       const i=Inverse.interval(frame.radius,r/R);
       const lo=frame.radius[i]*R,hi=frame.radius[i+1]*R;
       const base=frame.potential[i]*config.energy;
       const slope=(frame.potential[i+1]-frame.potential[i])*config.energy/(hi-lo);
       expression='Û(r) ≈ '+formatU(base)+' '+(slope<0?'−':'+')+' '+formatU(Math.abs(slope))+' (r − '+lo.toFixed(6)+')';
-      note=lo.toFixed(6)+' ≤ r < '+hi.toFixed(6)+' での線形補間式（係数は丸めて表示）';
+      const interval=lo.toFixed(6)+' ≤ r < '+hi.toFixed(6);
+      note=t(interval+' での線形補間式（係数は丸めて表示）',
+        'Linear interpolation for '+interval+'. Coefficients are rounded.');
     }
     setText('estimatedExpression',expression);
     setText('estimateDomain',note);
@@ -299,10 +339,11 @@
     $('resultRadius').min=$('radiusSlider').min=rMin;
     const initial=Math.max(2,Math.ceil((Math.max(truth.r0,frame.radius[0])*R+.05)*2)/2);
     const r=Math.max(rMin,Math.min(R,state.resultRadius??initial));
-    setText('finalCondition',fields[config.key].name+'　E = '+config.energy.toFixed(1)+'　'+
-      countText(config.count)+' 発　'+methods[config.method]);
+    setText('finalCondition',[fieldName(config.key),'E = '+config.energy.toFixed(1),
+      particles(config.count),methodName(config.method)].join(t('　','  ·  ')));
     setText('trueExpression','U(r) = '+fields[config.key].formula);
-    setText('trueDomain','0 < r < 4 での解析式。r ≥ 4 では U(r) = 0。');
+    setText('trueDomain',t('0 < r < 4 での解析式。r ≥ 4 では U(r) = 0。',
+      'Analytic expression for 0 < r < 4. For r ≥ 4, U(r) = 0.'));
     showAtRadius(r);
     $('profileRows').replaceChildren();
     for(let i=0;i<=8;i++){
@@ -326,8 +367,8 @@
   }
   function stepName(i) {
     const m=state.config.method,n=state.frames.length-1;
-    if(m==='direct')return countText(state.frames[i].trace.used)+' / '+countText(state.config.count)+' 発';
-    return (m==='boost'?'木 ':m==='ridge'?'反復 ':'Epoch ')+i+' / '+n;
+    if(m==='direct')return countText(state.frames[i].trace.used)+' / '+particles(state.config.count);
+    return (m==='boost'?t('木 ','Tree '):m==='ridge'?t('反復 ','Iteration '):'Epoch ')+i+' / '+n;
   }
   function render() {
     const {index,frames,frame,config,reverse,truth}=state;
@@ -336,25 +377,27 @@
     setText('rel',score?score.relative.toFixed(2)+'%':'—');
     setText('rmse',score?score.rmse.toFixed(4):'—');
     setText('angleRmse',score?score.angle.toFixed(2)+'°':'—');
-    setText('radii','到達限界 r₀　真値 '+(R*truth.r0).toFixed(3)+'　推定 '+(frame?(R*frame.radius[0]).toFixed(3):'—'));
-    setText('learner',names[method]);
-    $('learningTitle').innerHTML=icon('network')+(method==='direct'?'反転過程':'学習過程');
+    setText('radii',t('到達限界 r₀　真値 ','Turning radius r₀ · True ')+(R*truth.r0).toFixed(3)+
+      t('　推定 ',' · Est. ')+(frame?(R*frame.radius[0]).toFixed(3):'—'));
+    setText('learner',learnerName(method));
+    $('learningTitle').innerHTML=icon('network')+(method==='direct'?t('反転過程','Inversion'):t('学習過程','Training'));
     $('emptyLearning').hidden=!!frame;
-    setText('flowLabel',!frame?'':trace.dims?(reverse?'← 誤差逆伝播':'順伝播 →'):
-      {ridge:'基底関数の重み',boost:'追加する回帰木',direct:'経験分布の反転'}[method]);
+    setText('flowLabel',!frame?'':trace.dims?(reverse?t('← 誤差逆伝播','← Backpropagation'):t('順伝播 →','Forward pass →')):
+      {ridge:t('基底関数の重み','Basis weights'),boost:t('追加する回帰木','New regression tree'),
+        direct:t('経験分布の反転','Empirical inversion')}[method]);
     $('flowLabel').style.color=trace?.dims&&reverse?'var(--purple)':'var(--teal)';
     setText('iteration',frame?stepName(index):'—');
     setText('lossNow',frame?sci(frame.loss):'—');
     $('epoch').max=frames?frames.length-1:1;$('epoch').value=index;range($('epoch'));
     $('toggleFlow').hidden=!trace?.dims;
-    setText('toggleFlow',reverse?'順伝播を表示':'逆伝播を表示');
-    if(trace?.dims) setText('gradient','勾配ノルム ‖∇L‖₂ = '+sci(trace.norm));
-    else if(method==='ridge'&&frame)setText('gradient','残差ノルム ‖r‖₂ = '+sci(trace.norm));
-    else if(method==='boost'&&frame)setText('gradient','葉の数 '+trace.leaves.length+'　学習率 0.18');
-    else setText('gradient',frame?'標本を増やして反転を再計算':'');
+    setText('toggleFlow',reverse?t('順伝播を表示','Show forward pass'):t('逆伝播を表示','Show backpropagation'));
+    if(trace?.dims) setText('gradient',t('勾配ノルム ','Gradient norm ')+'‖∇L‖₂ = '+sci(trace.norm));
+    else if(method==='ridge'&&frame)setText('gradient',t('残差ノルム ','Residual norm ')+'‖r‖₂ = '+sci(trace.norm));
+    else if(method==='boost'&&frame)setText('gradient',t('葉の数 ','Leaves ')+trace.leaves.length+t('　学習率 0.18',' · Learning rate 0.18'));
+    else setText('gradient',frame?t('標本を増やして反転を再計算','Repeat inversion with more samples'):'');
     if($('detail').open&&frame)renderDetail();
   }
-  const modelNotes={
+  const modelNotesJa={
     mlp:'衝突径数 b から χ/π を回帰します。2つの隠れ層には tanh を使い、両端の散乱角を固定します。',
     physics:'s = r√(1 − U/E) とし、D(s) = −d log(r/s) / d log s を学習します。D の散乱積分から角度を予測し、その積分も通して勾配を計算します。',
     fourier:'b/R と、1周期・2周期の正弦と余弦を入力にして、細かい変化を表す特徴量を加えます。',
@@ -362,20 +405,33 @@
     boost:'負の勾配を近似する深さ3以下の回帰木を1本ずつ加えます。横軸は衝突径数で、緑の区間では予測を増やし、紫の区間では減らします。高さは最大絶対値で規格化しています。',
     direct:'学習を行わず、観測点の間を線形補間して Firsov の反転式に代入します。横軸は衝突径数です。ステップごとに使う標本を増やし、損失はその標本で計算します。'
   };
+  const modelNotesEn={
+    mlp:'The network fits χ/π as a function of the impact parameter b. It uses tanh in two hidden layers and fixes the scattering angles at both endpoints.',
+    physics:'With s = r√(1 − U/E), the model learns D(s) = −d log(r/s) / d log s. It predicts angles by integrating D and backpropagates through that integral.',
+    fourier:'The inputs include b/R and sine and cosine features with one and two cycles across the beam radius. These features help capture fine variations.',
+    ridge:'The conjugate gradient method solves for the weights of 20 Gaussian basis functions. Each bar shows a weight divided by the largest absolute weight. Green indicates positive values and purple indicates negative values.',
+    boost:'Each new tree has depth at most 3 and approximates the negative gradient. The horizontal axis is the impact parameter. Green intervals raise the prediction and purple intervals lower it. Heights are scaled by the largest absolute correction.',
+    direct:'Firsov inversion directly uses linear interpolation between observations, without training a model. The horizontal axis is the impact parameter. Each step includes more samples and reports the loss on those samples.'
+  };
   function renderDetail() {
     const {frame,index,frames,config,reverse}=state;
     const trace=frame.trace;
-    setText('detailTitle',methods[config.method]);
-    setText('explain',modelNotes[config.method]+(trace.dims?
-      (' 線の濃さは層ごとに規格化した'+(reverse?'重みの勾配':'重み')+'の絶対値を表します。'+(reverse?'紫':'緑')+'は正、青は負です。各点は入力座標 0.5 での活性値です。'):''));
+    setText('detailTitle',methodName(config.method));
+    const note=t(modelNotesJa[config.method],modelNotesEn[config.method]);
+    const neuralNote=t(
+      ' 線の濃さは層ごとに規格化した'+(reverse?'重みの勾配':'重み')+'の絶対値を表します。'+(reverse?'紫':'緑')+'は正、青は負です。各点は入力座標 0.5 での活性値です。',
+      ' Line intensity shows the magnitude of each '+(reverse?'weight gradient':'weight')+', scaled within each layer. '+
+      (reverse?'Purple':'Green')+' indicates positive values and blue indicates negative values. Nodes show activations at input coordinate 0.5.');
+    setText('explain',note+(trace.dims?neuralNote:''));
     const slider=$('detailEpoch');
     slider.max=frames.length-1;slider.value=index;range(slider);
     $('prev').disabled=index===0;$('next').disabled=index===frames.length-1;
     setText('detailStep',stepName(index));
-    let html='<p>損失 L = '+sci(frame.loss)+'　相対 L² 誤差 '+frame.score.relative.toFixed(3)+'%</p>';
+    const tableStart=labels=>'<table><thead><tr><th>'+labels.join('</th><th>')+'</th></tr></thead><tbody>';
+    let html='<p>'+t('損失','Loss')+' L = '+sci(frame.loss)+t('　相対 L² 誤差 ',' · Relative L² error ')+frame.score.relative.toFixed(3)+'%</p>';
     if(trace.dims){
       let k=0;
-      html+='<table><thead><tr><th>層</th><th>パラメータ数</th><th>‖勾配‖₂</th><th>‖次の更新量‖₂</th></tr></thead><tbody>';
+      html+=tableStart(t(['層','パラメータ数','‖勾配‖₂','‖次の更新量‖₂'],['Layer','Parameters','‖Gradient‖₂','‖Next update‖₂']));
       for(let l=0;l<3;l++){
         const start=k,count=(trace.dims[l]+1)*trace.dims[l+1];
         let g=0,change=0;
@@ -383,12 +439,13 @@
           g+=trace.gradients[k]**2;
           if(index<frames.length-1)change+=(frames[index+1].trace.weights[k]-trace.weights[k])**2;
         }
-        html+='<tr><td>'+['隠れ層 1','隠れ層 2','出力層'][l]+'</td><td>'+count+'</td><td>'+sci(Math.sqrt(g))+'</td><td>'+(index<frames.length-1?sci(Math.sqrt(change)):'—')+'</td></tr>';
+        html+='<tr><td>'+t(['隠れ層 1','隠れ層 2','出力層'],['Hidden 1','Hidden 2','Output'])[l]+'</td><td>'+count+'</td><td>'+sci(Math.sqrt(g))+'</td><td>'+(index<frames.length-1?sci(Math.sqrt(change)):'—')+'</td></tr>';
       }
-      html+='</tbody></table><p>表はバイアスを含みます。更新量は Adam による次のステップとの差です。</p>';
-    } else if(config.method==='ridge') html+='<p>正則化係数 λ = 10⁻⁵　残差ノルム '+sci(trace.norm)+'</p>';
+      html+='</tbody></table><p>'+t('表はバイアスを含みます。更新量は Adam による次のステップとの差です。',
+        'The table includes biases. The update is the change in parameters at the next Adam step.')+'</p>';
+    } else if(config.method==='ridge') html+='<p>'+t('正則化係数 λ = 10⁻⁵　残差ノルム ','Regularization λ = 10⁻⁵ · Residual norm ')+sci(trace.norm)+'</p>';
     else if(config.method==='boost') {
-      html+='<table><thead><tr><th>葉</th><th>b の格子範囲</th><th>補正量 × 学習率</th></tr></thead><tbody>';
+      html+=tableStart(t(['葉','b の格子範囲','補正量 × 学習率'],['Leaf','Grid range of b','Correction × learning rate']));
       trace.leaves.forEach(({lo,hi,value},i)=>{
         html+='<tr><td>'+(i+1)+'</td><td>'+(R*lo/M).toFixed(3)+' – '+(R*(hi-1)/M).toFixed(3)+'</td><td>'+sci(value*.18)+'</td></tr>';
       });
@@ -450,26 +507,35 @@
     setPhase('compare');
     try {
       for(const method in methods) {
-        setText('compareHint','計算中　'+methods[method]);
+        state.comparing=method;
+        updateCompareHint();
         const frames=method===state.config.method?state.frames:await job('solve',...dataForFit(),method,state.config.epochs);
         if(token!==generation)return;
         const f=frames.at(-1);
         results.push({method,...Inverse.score(f,state.truth),r0:f.radius[0]*R});
       }
       state.scores=results.sort((a,b)=>a.relative-b.relative);
-      renderTable();setPhase('done');
+      setPhase('done');renderTable();
       $('comparison').scrollIntoView({behavior:reduced?'instant':'smooth',block:'nearest'});
     } catch(e){if(token===generation)fail(e);}
   }
+  function updateCompareHint() {
+    if(state.phase==='compare' && state.comparing)
+      setText('compareHint',t('計算中　','Computing ')+methodName(state.comparing));
+    else if(state.scores)
+      setText('compareHint',particles(state.config.count)+t('　相対 L² 誤差の小さい順',' · Lowest relative L² error first'));
+    else setText('compareHint',t('同じ散乱データで全6手法を検証','Test all six methods on the same data'));
+  }
   function renderTable() {
-    setText('compareHint',countText(state.config.count)+' 発　相対 L² 誤差の小さい順');
+    updateCompareHint();
     $('comparison').hidden=false;
     $('rows').replaceChildren();
     for(const row of state.scores){
       const tr=$('rows').insertRow();
       if(row.method===state.config.method)tr.classList.add('selected');
       const button=document.createElement('button');
-      button.textContent=methods[row.method];
+      button.textContent=methodName(row.method);
+      button.disabled=working();
       button.onclick=()=>{
         $('method').value=row.method;run({reuse:true,instant:true});
       };
@@ -478,7 +544,8 @@
       values.forEach((v,i)=>{
         const cell=tr.insertCell();
         cell.textContent=v;
-        cell.dataset.label=['相対 L² 誤差','U/E RMSE','角度 RMSE','推定 r₀'][i];
+        cell.dataset.label=t(['相対 L² 誤差','U/E RMSE','角度 RMSE','推定 r₀'],
+          ['Relative L² error','U/E RMSE','Angle RMSE','Estimated r₀'])[i];
       });
     }
   }
@@ -528,7 +595,7 @@
     if(state.data && ['key','energy','count','seed','stratified','noise'].every(k=>c[k]===previous[k])){
       if(c.mode!==previous.mode||c.epochs!==previous.epochs){
         state.scores=null;$('comparison').hidden=true;
-        setText('compareHint','同じ散乱データで全6手法を検証');
+        updateCompareHint();
       }
       run({reuse:true});
     } else resetData(c);
@@ -548,11 +615,14 @@
     for(const id of ['toggleTruth','toggleEstimate'])$(id).setAttribute('aria-pressed','true');
     all('[data-view]').forEach(btn=>btn.setAttribute('aria-pressed',String(btn.dataset.view==='paths')));
     fillForm(defaults);resetData({...defaults});
-    if(location.hash && location.protocol!=='file:')history.replaceState(null,'',location.pathname+location.search);
+    if(location.hash) {
+      const lang=new URLSearchParams(location.hash.slice(1)).has('lang');
+      try { history.replaceState(null,'',lang?'#lang='+I18n.language:location.href.split('#')[0]); } catch {}
+    }
   }
   function toggleExpanded() {
     const active=$('chamber').classList.toggle('expanded');
-    symbol('expand',active?'collapse':'expand',active?'元の大きさに戻す':'散乱実験を拡大');
+    symbol('expand',active?'collapse':'expand',active?t('元の大きさに戻す','Restore view'):t('散乱実験を拡大','Expand experiment'));
     document.querySelector('.setup').inert=active;
     document.querySelector('.analysis').inert=active;
     $('finalResult').inert=active;
@@ -606,12 +676,16 @@
   document.addEventListener('keydown',e=>{
     if(e.key==='Escape' && $('chamber').classList.contains('expanded'))toggleExpanded();
   });
+  function showFormula(key) {
+    setText('formula',fieldName(key)+'　U(r) = '+fields[key].formula+
+      t('（r < 4）。r ≥ 4 では U = 0。',' for r < 4. For r ≥ 4, U = 0.'));
+  }
   $('more').onclick=()=>{
     const c=readForm();
     $('energy').value=c.energy.toFixed(1);$('noise').value=c.noise;
     $('sampling').value=c.stratified?'stratified':'random';$('seed').value=c.seed;
     $('epochs').value=c.epochs;
-    setText('formula',fields[c.key].name+'　U(r) = '+fields[c.key].formula+'（r < 4）。r ≥ 4 では U = 0。');
+    showFormula(c.key);
     $('advanced').showModal();
   };
   $('shuffle').onclick=()=>{$('seed').value=Math.floor(Math.random()*1e9);};
@@ -636,11 +710,14 @@
   for(const key of ['Truth','Estimate'])$('toggle'+key).onclick=()=>{
     state['show'+key]=!state['show'+key];
     $('toggle'+key).setAttribute('aria-pressed',String(state['show'+key]));
-    if(state.delta){state.delta=false;setText('plotMode','差を表示');}
+    if(state.delta){state.delta=false;updatePlotMode();}
     drawCurve();scene();
   };
+  function updatePlotMode() {
+    setText('plotMode',state.delta?t('曲線に戻る','Show curves'):t('差を表示','Show difference'));
+  }
   $('plotMode').onclick=()=>{
-    state.delta=!state.delta;setText('plotMode',state.delta?'曲線に戻る':'差を表示');drawCurve();
+    state.delta=!state.delta;updatePlotMode();drawCurve();
   };
   $('curve').onpointermove=e=>{state.hover=e.clientX-$('curve').getBoundingClientRect().left;drawCurve();};
   $('curve').onpointerleave=()=>{state.hover=null;drawCurve();};
@@ -668,13 +745,13 @@
   };
   all('[data-save]').forEach(btn=>btn.onclick=()=>download(btn.dataset.save));
   $('share').onclick=async()=>{
-    const params=new URLSearchParams(state.config);
+    const params=new URLSearchParams({...state.config,lang:I18n.language});
     const url=location.protocol==='file:'?'https://grad31415.github.io/potential-estimate/':location.href.split('#')[0];
     try {
       await navigator.clipboard.writeText(url+'#'+params);
-      $('share').innerHTML=icon('link')+'リンクをコピーしました';
-      setTimeout(()=>{$('share').innerHTML=icon('link')+'実験条件のリンクをコピー';},2400);
-    } catch { prompt('このリンクをコピーしてください',url+'#'+params); }
+      setText('shareText',t('リンクをコピーしました','Link copied'));
+      setTimeout(()=>setText('shareText',t('実験条件のリンクをコピー','Copy experiment link')),2400);
+    } catch { prompt(t('このリンクをコピーしてください','Copy this link'),url+'#'+params); }
   };
   new ResizeObserver(()=>{if(state.config)render();}).observe($('chamber'));
   window.addEventListener('resize',()=>{if(state.config)render();});
@@ -682,7 +759,40 @@
     fillForm(linkConfig());range($('impact'));range($('threshold'));
     run({sample:true});
   }
-  window.addEventListener('hashchange',init);
+  function refreshLanguage() {
+    // Keep all samples, fitted frames, control values and playback clocks.
+    for(const option of $('field').options)option.text=fieldName(option.value);
+    for(const option of $('method').options)option.text=methodName(option.value);
+    if(state.scores)renderTable();
+    else updateCompareHint();
+    if(!$('error').hidden)showError();
+    if($('advanced').open)showFormula($('field').value);
+    if($('chamber').classList.contains('expanded'))symbol('expand','collapse',t('元の大きさに戻す','Restore view'));
+    if(state.frame && state.index===state.frames.length-1 && ['sample','done'].includes(state.phase))announceResult();
+    else setText('announcement','');
+    renderedFrame=null;
+    renderPhase();
+    updatePlotMode();
+    render();
+  }
+  for(const button of all('[data-lang]'))button.onclick=()=>{
+    I18n.choose(button.dataset.lang);
+    refreshLanguage();
+  };
+  window.addEventListener('hashchange',event=>{
+    const lang=I18n.preferred();
+    if(lang!==I18n.language){
+      I18n.apply(lang);
+      refreshLanguage();
+    }
+    // A link differing only in language should leave the current run intact.
+    const configHash=url=>{
+      const params=new URLSearchParams(new URL(url).hash.slice(1));
+      params.delete('lang');
+      return params.toString();
+    };
+    if(configHash(event.oldURL)!==configHash(event.newURL))init();
+  });
   init();
   requestAnimationFrame(animate);
 })();

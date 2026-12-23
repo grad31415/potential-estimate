@@ -4,10 +4,11 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#0a101a">
-  <meta name="description" content="粒子の散乱角から中心力ポテンシャルを復元する数値実験。古典的な反転法と5つの機械学習手法をブラウザで比較できます。">
-  <title>ScatterLab — 逆散乱シミュレーター</title>
+  <meta name="description" content="粒子の散乱角から中心力ポテンシャルを復元する数値実験。古典的な反転法と5つの機械学習手法をブラウザで比較できます。" data-en-content="Recover a central potential from scattering angles. Compare classical inversion with five machine learning methods in your browser.">
+  <title data-en="ScatterLab — Inverse Scattering Simulator">ScatterLab — 逆散乱シミュレーター</title>
   <link rel="icon" href="mark.svg">
   <link rel="stylesheet" href="style.css">
+  <script defer src="i18n.js"></script>
   <script defer src="physics.js"></script>
   <script defer src="inverse.js"></script>
   <script defer src="plots.js"></script>
@@ -17,249 +18,253 @@
   <header class="site-head">
     <div class="wrap nav">
       <div class="brand"><img src="mark.svg" width="37" height="37" alt="">Scatter<span>Lab</span></div>
-      <h1>逆散乱シミュレーター</h1>
+      <h1 data-en="Inverse Scattering Simulator">逆散乱シミュレーター</h1>
       <nav>
-        <button id="help" class="plain"><i data-icon="book"></i>理論と使い方</button>
-        <a class="plain" id="github" href="https://github.com/grad31415/potential-estimate" target="_blank" rel="noopener" aria-label="GitHub リポジトリ"><i data-icon="github"></i><span>GitHub</span><i data-icon="external"></i></a>
+        <button id="help" class="plain" aria-label="理論と使い方" data-en-aria="Theory &amp; guide" title="理論と使い方" data-en-title="Theory &amp; guide"><i data-icon="book"></i><span data-en="Theory &amp; guide">理論と使い方</span></button>
+        <a class="plain" id="github" href="https://github.com/grad31415/potential-estimate" target="_blank" rel="noopener" aria-label="GitHub リポジトリ" data-en-aria="GitHub repository"><i data-icon="github"></i><span>GitHub</span><i data-icon="external"></i></a>
+        <div class="switch language" role="group" aria-label="表示言語" data-en-aria="Language">
+          <button type="button" lang="ja" data-lang="ja" aria-pressed="true">日本語</button>
+          <button type="button" lang="en" data-lang="en" aria-pressed="false">English</button>
+        </div>
       </nav>
     </div>
   </header>
   <main class="wrap">
-    <noscript>シミュレーションには JavaScript が必要です。</noscript>
+    <noscript>シミュレーションには JavaScript が必要です。 JavaScript is required to run the simulation.</noscript>
     <p role="alert" id="error" hidden></p>
     <div class="experiment">
       <section class="panel chamber" id="chamber" aria-labelledby="sceneTitle">
         <div class="panel-head">
-          <h2 id="sceneTitle"><i data-icon="orbit"></i>散乱実験</h2>
-          <div id="status" class="badge" role="status">準備中</div>
-          <div class="switch" role="group" aria-label="散乱データの表示">
-            <button data-view="paths" aria-pressed="true">軌道</button>
-            <button data-view="hist" aria-pressed="false">角度分布</button>
-            <button data-view="angles" aria-pressed="false">偏向関数</button>
+          <h2 id="sceneTitle"><i data-icon="orbit"></i><span data-en="Scattering">散乱実験</span></h2>
+          <div id="status" class="badge" role="status" data-en="Preparing">準備中</div>
+          <div class="switch" role="group" aria-label="散乱データの表示" data-en-aria="Scattering view">
+            <button data-view="paths" aria-pressed="true" data-en="Paths">軌道</button>
+            <button data-view="hist" aria-pressed="false" data-en="Histogram">角度分布</button>
+            <button data-view="angles" aria-pressed="false" data-en="Deflection">偏向関数</button>
           </div>
         </div>
         <div class="stage">
-          <canvas id="beam" role="img" aria-label="左から入射した粒子が中心力で散乱する軌道"></canvas>
+          <canvas id="beam" role="img" aria-label="左から入射した粒子が中心力で散乱する軌道" data-en-aria="Particles scattered by a central force"></canvas>
           <div id="counter" class="counter"></div>
-          <button id="expand" class="icon-button" aria-label="散乱実験を拡大" title="表示を拡大"><i data-icon="expand"></i></button>
-          <div class="overlay" id="emptyScene" hidden>散乱を開始すると測定データが表示されます</div>
+          <button id="expand" class="icon-button" aria-label="散乱実験を拡大" data-en-aria="Expand experiment" title="表示を拡大" data-en-title="Expand view"><i data-icon="expand"></i></button>
+          <div class="overlay" id="emptyScene" hidden data-en="Run the experiment to see the measurements.">散乱を開始すると測定データが表示されます</div>
           <div class="run-progress"><div id="runBar"></div></div>
         </div>
         <div class="transport">
-          <button class="icon-button" id="pause" title="一時停止" aria-label="一時停止"><i data-icon="pause"></i></button>
-          <button class="speed" id="speed" title="再生速度を変更">1×</button>
+          <button class="icon-button" id="pause" title="一時停止" data-en-title="Pause" aria-label="一時停止" data-en-aria="Pause"><i data-icon="pause"></i></button>
+          <button class="speed" id="speed" title="再生速度を変更" data-en-title="Change playback speed">1×</button>
           <div class="probe" id="probe">
-            <label for="impact">衝突径数 <em>b</em></label>
+            <label for="impact"><span data-en="Impact parameter">衝突径数</span> <em>b</em></label>
             <input id="impact" type="range" min="0" max="4" step="0.01" value="2.1">
             <output id="impactVal" for="impact">2.10</output>
-            <span class="angle">散乱角 <em>χ</em> <strong id="angleVal"></strong></span>
+            <span class="angle"><span data-en="Scattering angle">散乱角</span> <em>χ</em> <strong id="angleVal"></strong></span>
           </div>
           <div class="probe" id="cutoff" hidden>
-            <label for="threshold">しきい角 <em>χ</em></label>
+            <label for="threshold"><span data-en="Threshold">しきい角</span> <em>χ</em></label>
             <input id="threshold" type="range" min="0" max="175" step="5" value="30">
             <output id="thresholdVal" for="threshold">30°</output>
-            <span class="tail">断面積 <em>σ</em> <strong id="areaVal">—</strong>　<em>b</em> ≈ <strong id="bVal">—</strong></span>
+            <span class="tail"><span data-en="Cross section">断面積</span> <em>σ</em> <strong id="areaVal">—</strong>　<em>b</em> ≈ <strong id="bVal">—</strong></span>
           </div>
           <span class="plot-note" id="sceneNote" hidden></span>
         </div>
       </section>
       <section class="panel setup" aria-labelledby="setupTitle">
         <div class="panel-head">
-          <h2 id="setupTitle"><i data-icon="tune"></i>実験条件</h2>
-          <button id="reset" class="plain sub" title="初期設定に戻す"><i data-icon="reset"></i>リセット</button>
+          <h2 id="setupTitle"><i data-icon="tune"></i><span data-en="Experiment setup">実験条件</span></h2>
+          <button id="reset" class="plain sub" title="初期設定に戻す" data-en-title="Restore defaults"><i data-icon="reset"></i><span data-en="Reset">リセット</span></button>
         </div>
         <form id="conditions">
           <fieldset id="fields">
             <div class="shots">
-              <label for="count">発射数</label>
+              <label for="count" data-en="Particles">発射数</label>
               <div class="num">
-                <button id="minus" type="button" aria-label="発射数を減らす"><i data-icon="minus"></i></button>
-                <input type="number" id="count" min="10" max="50000" required value="1000" inputmode="numeric"><span>発</span>
-                <button id="plus" type="button" aria-label="発射数を増やす"><i data-icon="plus"></i></button>
+                <button id="minus" type="button" aria-label="発射数を減らす" data-en-aria="Fewer particles"><i data-icon="minus"></i></button>
+                <input type="number" id="count" min="10" max="50000" required value="1000" inputmode="numeric"><span data-en="">発</span>
+                <button id="plus" type="button" aria-label="発射数を増やす" data-en-aria="More particles"><i data-icon="plus"></i></button>
               </div>
             </div>
-            <input id="countSlider" type="range" min="0" max="1000" step="1" aria-label="発射数を調整" value="500">
-            <label class="form-row">真のポテンシャル<select id="field"></select></label>
-            <label class="form-row">観測データ<select id="mode">
-              <option value="angles">散乱角のみ</option>
-              <option value="paired">散乱角と衝突径数</option>
+            <input id="countSlider" type="range" min="0" max="1000" step="1" aria-label="発射数を調整" data-en-aria="Adjust particle count" value="500">
+            <label class="form-row"><span data-en="True potential">真のポテンシャル</span><select id="field"></select></label>
+            <label class="form-row"><span data-en="Measurements">観測データ</span><select id="mode">
+              <option value="angles" data-en="Angles only">散乱角のみ</option>
+              <option value="paired" data-en="Angles + b" title="散乱角と衝突径数 b" data-en-title="Scattering angle and impact parameter b">散乱角と衝突径数</option>
             </select></label>
-            <label class="form-row">推定手法<select id="method"></select></label>
-            <button type="button" id="more" class="plain details"><i data-icon="settings"></i>詳細設定<span id="summary"></span><i data-icon="next"></i></button>
+            <label class="form-row"><span data-en="Method">推定手法</span><select id="method"></select></label>
+            <button type="button" id="more" class="plain details"><i data-icon="settings"></i><span data-en="Advanced">詳細設定</span><span id="summary"></span><i data-icon="next"></i></button>
           </fieldset>
-          <button type="submit" class="primary" id="launch"><i data-icon="play"></i><span>散乱を開始</span></button>
+          <button type="submit" class="primary" id="launch"><i data-icon="play"></i><span data-en="Run experiment">散乱を開始</span></button>
         </form>
       </section>
     </div>
     <div class="analysis">
       <section class="panel result" aria-labelledby="reconTitle">
         <div class="panel-head">
-          <h2 id="reconTitle"><i data-icon="curve"></i>ポテンシャルの復元</h2>
+          <h2 id="reconTitle"><i data-icon="curve"></i><span data-en="Potential reconstruction">ポテンシャルの復元</span></h2>
           <div class="legend">
-            <button id="toggleTruth" aria-pressed="true" title="真値の表示を切り替え"><b class="sample gold"></b>真値</button>
-            <button id="toggleEstimate" aria-pressed="true" title="推定値の表示を切り替え"><b class="sample"></b>推定値</button>
+            <button id="toggleTruth" aria-pressed="true" title="真値の表示を切り替え" data-en-title="Toggle true curve"><b class="sample gold"></b><span data-en="True">真値</span></button>
+            <button id="toggleEstimate" aria-pressed="true" title="推定値の表示を切り替え" data-en-title="Toggle estimated curve"><b class="sample"></b><span data-en="Estimate">推定値</span></button>
           </div>
         </div>
         <div class="chart">
-          <canvas id="curve" role="img" aria-label="半径 r に対する真のポテンシャルと推定ポテンシャルの比較"></canvas>
+          <canvas id="curve" role="img" aria-label="半径 r に対する真のポテンシャルと推定ポテンシャルの比較" data-en-aria="True and estimated potentials versus radius r"></canvas>
           <div id="curveTip" class="tooltip" hidden></div>
         </div>
         <div class="numbers">
-          <div><span>相対 L² 誤差</span><strong id="rel">—</strong></div>
-          <div><span>U/E の RMSE</span><strong id="rmse">—</strong></div>
-          <div><span>散乱角の RMSE</span><strong id="angleRmse">—</strong></div>
+          <div><span data-en="Relative L² error">相対 L² 誤差</span><strong id="rel">—</strong></div>
+          <div><span data-en="U/E RMSE">U/E の RMSE</span><strong id="rmse">—</strong></div>
+          <div><span data-en="Angle RMSE">散乱角の RMSE</span><strong id="angleRmse">—</strong></div>
         </div>
-        <div class="note-row"><span id="radii"></span><button id="plotMode" class="text-button">差を表示</button></div>
+        <div class="note-row"><span id="radii"></span><button id="plotMode" class="text-button" data-en="Show difference">差を表示</button></div>
       </section>
       <section class="panel learning" id="learning" aria-labelledby="learningTitle">
         <div class="panel-head">
-          <h2 id="learningTitle"><i data-icon="network"></i>学習過程</h2>
+          <h2 id="learningTitle"><i data-icon="network"></i><span data-en="Training">学習過程</span></h2>
           <div id="learner"></div>
-          <button id="inspect" class="icon-button" title="学習の数値を詳しく見る" aria-label="学習の数値を詳しく見る"><i data-icon="expand"></i></button>
+          <button id="inspect" class="icon-button" title="学習の数値を詳しく見る" data-en-title="Inspect training details" aria-label="学習の数値を詳しく見る" data-en-aria="Inspect training details"><i data-icon="expand"></i></button>
         </div>
         <div class="training-view">
           <div class="model">
             <div class="minititle" id="flowLabel"></div>
-            <canvas id="net" role="img" aria-label="推定モデルの内部状態"></canvas>
+            <canvas id="net" role="img" aria-label="推定モデルの内部状態" data-en-aria="Internal state of the model"></canvas>
           </div>
           <div class="loss">
-            <div class="minititle">損失 <span>MSE</span><strong id="lossNow">—</strong></div>
-            <canvas id="loss" role="img" aria-label="学習の進行に伴う二乗誤差の変化、縦軸は対数"></canvas>
+            <div class="minititle"><span data-en="Loss">損失</span> <span class="unit">MSE</span><strong id="lossNow">—</strong></div>
+            <canvas id="loss" role="img" aria-label="学習の進行に伴う二乗誤差の変化、縦軸は対数" data-en-aria="Mean squared error over training steps, logarithmic vertical scale"></canvas>
           </div>
-          <div class="overlay" id="emptyLearning" hidden>散乱データを集めると推定が始まります</div>
+          <div class="overlay" id="emptyLearning" hidden data-en="Estimation starts once the scattering data are collected.">散乱データを集めると推定が始まります</div>
         </div>
         <div class="timeline">
-          <button id="replay" class="icon-button" title="学習を再生" aria-label="学習を再生"><i data-icon="replay"></i></button>
-          <input id="epoch" type="range" aria-label="学習の進行位置" min="0" max="200" value="0">
+          <button id="replay" class="icon-button" title="学習を再生" data-en-title="Replay training" aria-label="学習を再生" data-en-aria="Replay training"><i data-icon="replay"></i></button>
+          <input id="epoch" type="range" aria-label="学習の進行位置" data-en-aria="Training progress" min="0" max="200" value="0">
           <output id="iteration" for="epoch">—</output>
         </div>
-        <div class="note-row"><span id="gradient"></span><button class="text-button" id="toggleFlow">順伝播を表示</button></div>
+        <div class="note-row"><span id="gradient"></span><button class="text-button" id="toggleFlow" data-en="Show forward pass">順伝播を表示</button></div>
       </section>
     </div>
     <section class="panel final-result" id="finalResult" aria-labelledby="finalTitle" hidden>
       <div class="panel-head">
-        <h2 id="finalTitle"><i data-icon="curve"></i>最終結果</h2>
+        <h2 id="finalTitle"><i data-icon="curve"></i><span data-en="Final results">最終結果</span></h2>
         <span id="finalCondition"></span>
-        <button class="text-button" id="saveProfile"><i data-icon="download"></i>比較表を CSV 保存</button>
+        <button class="text-button" id="saveProfile"><i data-icon="download"></i><span data-en="Save table as CSV">比較表を CSV 保存</span></button>
       </div>
       <div class="radius-control">
-        <label for="resultRadius">半径 <em>r</em></label>
+        <label for="resultRadius"><span data-en="Radius">半径</span> <em>r</em></label>
         <input type="number" id="resultRadius" step="0.001" max="4" inputmode="decimal">
-        <input type="range" id="radiusSlider" aria-label="比較する半径" step="0.001" max="4">
-        <span>差 <em>Û − U</em> <output id="finalDifference" for="radiusSlider resultRadius"></output></span>
+        <input type="range" id="radiusSlider" aria-label="比較する半径" data-en-aria="Radius for comparison" step="0.001" max="4">
+        <span><span data-en="Difference" class="difference-label">差</span> <em>Û − U</em> <output id="finalDifference" for="radiusSlider resultRadius"></output></span>
       </div>
       <div class="potentials">
         <div class="actual">
-          <h3><b class="sample gold"></b>真のポテンシャル <em>U(r)</em></h3>
+          <h3><b class="sample gold"></b><span data-en="True potential">真のポテンシャル</span> <em>U(r)</em></h3>
           <div class="reading"><em id="trueAt"></em> = <output id="trueU" for="radiusSlider resultRadius"></output></div>
           <div class="expression" id="trueExpression"></div>
           <p id="trueDomain"></p>
         </div>
         <div class="estimated">
-          <h3><b class="sample"></b>推定したポテンシャル <em>Û(r)</em></h3>
+          <h3><b class="sample"></b><span data-en="Estimated potential">推定したポテンシャル</span> <em>Û(r)</em></h3>
           <div class="reading"><em id="estimatedAt"></em> = <output id="estimatedU" for="radiusSlider resultRadius"></output></div>
           <div class="expression" id="estimatedExpression"></div>
           <p id="estimateDomain"></p>
         </div>
       </div>
       <details id="profileTable">
-        <summary>半径ごとの値を比較する</summary>
-        <table aria-label="最終的なポテンシャルの比較">
-          <thead><tr><th>半径 <em>r</em></th><th>真値 <em>U</em></th><th>推定値 <em>Û</em></th><th>差 <em>Û − U</em></th></tr></thead>
+        <summary data-en="Compare values by radius">半径ごとの値を比較する</summary>
+        <table aria-label="最終的なポテンシャルの比較" data-en-aria="Final potential values by radius">
+          <thead><tr><th><span data-en="Radius">半径</span> <em>r</em></th><th><span data-en="True">真値</span> <em>U</em></th><th><span data-en="Est.">推定値</span> <em>Û</em></th><th><span data-en="Diff.">差</span> <em>Û − U</em></th></tr></thead>
           <tbody id="profileRows"></tbody>
         </table>
         <div class="profile-note">
-          <span>「—」は推定範囲外です。推定曲線は隣り合う計算点を直線で結んでいます。</span>
-          <button id="saveKnots" class="text-button"><i data-icon="download"></i>推定曲線の全161点を CSV 保存</button>
+          <span data-en="A dash marks radii outside the estimated range. The curve connects neighboring estimates with straight lines.">「—」は推定範囲外です。推定曲線は隣り合う計算点を直線で結んでいます。</span>
+          <button id="saveKnots" class="text-button"><i data-icon="download"></i><span data-en="Save all 161 curve points as CSV">推定曲線の全161点を CSV 保存</span></button>
         </div>
       </details>
     </section>
     <section class="panel comparison" aria-labelledby="compareTitle">
       <div class="panel-head">
-        <h2 id="compareTitle"><i data-icon="bars"></i>手法の比較</h2>
-        <span class="aside" id="compareHint">同じ散乱データで全6手法を検証</span>
+        <h2 id="compareTitle"><i data-icon="bars"></i><span data-en="Method comparison">手法の比較</span></h2>
+        <span class="aside" id="compareHint" data-en="Test all six methods on the same data">同じ散乱データで全6手法を検証</span>
         <div class="actions">
-          <button class="secondary" id="compare"><i data-icon="compare"></i>すべて比較</button>
-          <button class="secondary" id="save"><i data-icon="download"></i>CSV 保存</button>
+          <button class="secondary" id="compare"><i data-icon="compare"></i><span data-en="Compare all">すべて比較</span></button>
+          <button class="secondary" id="save"><i data-icon="download"></i><span data-en="Export CSV">CSV 保存</span></button>
         </div>
       </div>
       <div id="comparison" hidden>
         <table>
-          <thead><tr><th>推定手法</th><th>相対 L² 誤差</th><th>U/E の RMSE</th><th>散乱角 RMSE</th><th>推定 r₀</th></tr></thead>
+          <thead><tr><th data-en="Method">推定手法</th><th data-en="Relative L² error">相対 L² 誤差</th><th data-en="U/E RMSE">U/E の RMSE</th><th data-en="Angle RMSE">散乱角 RMSE</th><th data-en="Estimated r₀">推定 r₀</th></tr></thead>
           <tbody id="rows"></tbody>
         </table>
-        <p>最終ステップの値です。手法名を選ぶと、その手法での復元と学習過程を表示します。</p>
+        <p data-en="Scores are from the final step. Select a method to see its reconstruction and how it evolved.">最終ステップの値です。手法名を選ぶと、その手法での復元と学習過程を表示します。</p>
       </div>
     </section>
-    <footer><span>Landau &amp; Lifshitz · Mechanics · §18, Problem 7</span><button class="plain" id="share"><i data-icon="link"></i>実験条件のリンクをコピー</button></footer>
+    <footer><span>Landau &amp; Lifshitz · Mechanics · §18, Problem 7</span><button class="plain" id="share"><i data-icon="link"></i><span id="shareText" data-en="Copy experiment link">実験条件のリンクをコピー</span></button></footer>
     <div class="sr" id="announcement" aria-live="polite"></div>
   </main>
 
   <dialog id="advanced">
     <form id="extras">
-      <div class="panel-head"><h2><i data-icon="settings"></i>詳細設定</h2><button class="icon-button" type="button" data-close aria-label="閉じる"><i data-icon="close"></i></button></div>
+      <div class="panel-head"><h2><i data-icon="settings"></i><span data-en="Advanced settings">詳細設定</span></h2><button class="icon-button" type="button" data-close aria-label="閉じる" data-en-aria="Close"><i data-icon="close"></i></button></div>
       <div class="dialog-body">
-        <label class="form-row">入射エネルギー E<select id="energy"><option>0.5</option><option selected>1.0</option><option>1.5</option><option>2.0</option></select></label>
-        <label class="form-row">角度ノイズ σ（度）<input type="number" id="noise" value="0" min="0" max="10" step="0.1" required></label>
-        <label class="form-row">入射位置の抽出<select id="sampling"><option value="random">一様ビーム・無作為</option><option value="stratified">一様ビーム・等面積層化</option></select></label>
-        <label class="form-row">乱数シード<span class="seed-control"><input type="number" id="seed" value="42" min="0" max="999999999" required><button type="button" id="shuffle" class="icon-button" aria-label="新しい乱数シードを選ぶ" title="シードをランダムに設定"><i data-icon="shuffle"></i></button></span></label>
-        <label class="form-row">NN のエポック数<select id="epochs"><option>50</option><option selected>200</option><option>500</option><option>1000</option></select></label>
-        <p>同じ条件とシードなら同一の入射粒子を再現できます。ノイズは各散乱角に正規乱数を加え、0°〜180° に制限します。</p>
+        <label class="form-row"><span data-en="Incident energy E">入射エネルギー E</span><select id="energy"><option>0.5</option><option selected>1.0</option><option>1.5</option><option>2.0</option></select></label>
+        <label class="form-row"><span data-en="Angular noise σ (degrees)">角度ノイズ σ（度）</span><input type="number" id="noise" value="0" min="0" max="10" step="0.1" required></label>
+        <label class="form-row"><span data-en="Beam sampling">入射位置の抽出</span><select id="sampling"><option value="random" data-en="Uniform beam, random">一様ビーム・無作為</option><option value="stratified" data-en="Uniform beam, equal-area strata">一様ビーム・等面積層化</option></select></label>
+        <label class="form-row"><span data-en="Random seed">乱数シード</span><span class="seed-control"><input type="number" id="seed" value="42" min="0" max="999999999" required><button type="button" id="shuffle" class="icon-button" aria-label="新しい乱数シードを選ぶ" data-en-aria="Choose a new random seed" title="シードをランダムに設定" data-en-title="Randomize seed"><i data-icon="shuffle"></i></button></span></label>
+        <label class="form-row"><span data-en="Neural network epochs">NN のエポック数</span><select id="epochs"><option>50</option><option selected>200</option><option>500</option><option>1000</option></select></label>
+        <p data-en="Use the same settings and seed to reproduce the particles. We add Gaussian noise to each angle and limit the result to 0°–180°.">同じ条件とシードなら同一の入射粒子を再現できます。ノイズは各散乱角に正規乱数を加え、0°〜180° に制限します。</p>
         <p id="formula"></p>
-        <button class="primary">設定を適用</button>
+        <button class="primary" data-en="Apply settings">設定を適用</button>
       </div>
     </form>
   </dialog>
   <dialog id="guide" class="wide">
-    <div class="panel-head"><h2><i data-icon="book"></i>理論と使い方</h2><button class="icon-button" data-close aria-label="閉じる"><i data-icon="close"></i></button></div>
+    <div class="panel-head"><h2><i data-icon="book"></i><span data-en="Theory &amp; guide">理論と使い方</span></h2><button class="icon-button" data-close aria-label="閉じる" data-en-aria="Close"><i data-icon="close"></i></button></div>
     <div class="dialog-body prose">
-      <h3>散乱角から力の場を復元する</h3>
-      <p>一定のエネルギー E で、半径 4 の円板に一様な粒子ビームを入射します。中心に近い軌道ほど、大きく曲がります。粒子どうしは相互作用しません。</p>
+      <h3 data-en="Recovering a potential from scattering angles">散乱角から力の場を復元する</h3>
+      <p data-en="A uniform beam of particles strikes a disk of radius 4 at a fixed energy E. Particles aimed closer to the center deflect more. The particles do not interact with each other.">一定のエネルギー E で、半径 4 の円板に一様な粒子ビームを入射します。中心に近い軌道ほど、大きく曲がります。粒子どうしは相互作用しません。</p>
       <ol>
-        <li>発射数と真のポテンシャルを選んで「散乱を開始」を押します。初期画面の実行例も、このブラウザで計算しています。</li>
-        <li>「軌道」では各粒子の散乱面を重ねて表示します。発射中は最大1,500発、静止した軌跡は最大34本を描き、推定には全粒子を使います。金色の試験粒子の衝突径数 b はスライダーで動かせます。この粒子は集計に含みません。</li>
-        <li>「角度分布」と「偏向関数」で学習に使う情報を確認します。学習のスライダーを戻すと、各段階の復元曲線が現れます。</li>
-        <li>「最終結果」で半径 r を指定すると、真の U(r) と推定した Û(r)、その差を入射エネルギーと同じ単位で確認できます。復元グラフをタップしても半径を選べます。推定式は選択した半径を挟む2点の線形補間で、表示する係数は丸めています。</li>
-        <li>「すべて比較」で同じデータを使って各手法を採点します。詳細設定でノイズや乱数シードを変えて、結果の揺らぎも試せます。</li>
+        <li data-en="Choose the particle count and true potential, then select “Run experiment”. Your browser also computes the example you see on opening the page.">発射数と真のポテンシャルを選んで「散乱を開始」を押します。初期画面の実行例も、このブラウザで計算しています。</li>
+        <li data-en="“Paths” overlays the scattering planes. You can see up to 1,500 particles in motion and 34 static paths. The fit uses every particle in the sample. Move the slider to change the impact parameter b of the gold probe. The probe is separate from the sample.">「軌道」では各粒子の散乱面を重ねて表示します。発射中は最大1,500発、静止した軌跡は最大34本を描き、推定には全粒子を使います。金色の試験粒子の衝突径数 b はスライダーで動かせます。この粒子は集計に含みません。</li>
+        <li data-en="Open “Histogram” and “Deflection” to inspect the observations. Drag the training slider back to see how the reconstructed curve changed at each step.">「角度分布」と「偏向関数」で学習に使う情報を確認します。学習のスライダーを戻すと、各段階の復元曲線が現れます。</li>
+        <li data-en="Under “Final results”, enter a radius r or tap the plot. The true U(r), estimated Û(r) and their difference use the same units as the incident energy. The displayed estimate linearly interpolates between adjacent points. Its coefficients are rounded for display.">「最終結果」で半径 r を指定すると、真の U(r) と推定した Û(r)、その差を入射エネルギーと同じ単位で確認できます。復元グラフをタップしても半径を選べます。推定式は選択した半径を挟む2点の線形補間で、表示する係数は丸めています。</li>
+        <li data-en="Select “Compare all” to score all methods on the same data. Change the noise or random seed in “Advanced” to see how much the results vary.">「すべて比較」で同じデータを使って各手法を採点します。詳細設定でノイズや乱数シードを変えて、結果の揺らぎも試せます。</li>
       </ol>
-      <h3>角度だけで衝突径数が分かる理由</h3>
-      <p>Landau・Lifshitz『力学』第18節の問題7を、有限個の粒子で試します。斥力で偏向角 χ(b) が単調減少すると仮定します。角度 χ 以上に散乱される入射面積は半径 b(χ) の円の面積です。</p>
+      <h3 data-en="Inferring the impact parameter from angles">角度だけで衝突径数が分かる理由</h3>
+      <p data-en="This experiment uses a finite sample to explore Problem 7 in §18 of Landau and Lifshitz’s Mechanics. Assume a repulsive field and a deflection angle χ(b) that decreases monotonically with b. Particles deflected by at least χ come from a disk with radius b(χ) in the incident beam.">Landau・Lifshitz『力学』第18節の問題7を、有限個の粒子で試します。斥力で偏向角 χ(b) が単調減少すると仮定します。角度 χ 以上に散乱される入射面積は半径 b(χ) の円の面積です。</p>
       <div class="math">π b(χ)² = ∫<sub>χ</sub><sup>π</sup> (dσ/dθ) dθ</div>
-      <p>「角度分布」のしきい角を動かすと、それ以上に曲がった球が緑で強調されます。全 N 発のうち n 発なら、累積断面積は σ ≈ πR² n/N、対応する衝突径数は b ≈ R√(n/N) です。棒をタップしてもしきい角を選べます。</p>
-      <p>「散乱角のみ」では大きい順に並べた角度の第 k 位に b = R√((k − ½)/N) を割り当てます。「散乱角と衝突径数」では各球の b も測ります。前者ではノイズで順番が入れ替わるため、発射数を増やしても誤差が残り得ます。</p>
-      <h3>Firsov の反転</h3>
-      <p>すべてのモデルで R = 4 より外のポテンシャルをゼロとします。最近接距離 r に対して s = r√(1 − U(r)/E) と置くと、</p>
+      <p data-en="In “Histogram”, move the threshold slider or tap a bar. Green bars show particles deflected by at least that angle. If n out of N particles qualify, the cumulative cross section is σ ≈ πR² n/N and the corresponding impact parameter is b ≈ R√(n/N).">「角度分布」のしきい角を動かすと、それ以上に曲がった球が緑で強調されます。全 N 発のうち n 発なら、累積断面積は σ ≈ πR² n/N、対応する衝突径数は b ≈ R√(n/N) です。棒をタップしてもしきい角を選べます。</p>
+      <p data-en="“Angles only” assigns b = R√((k − ½)/N) to the k-th largest angle. “Angles + b” uses the measured b of each particle. Noise can change the ranking, so errors in the first mode can persist even with many particles.">「散乱角のみ」では大きい順に並べた角度の第 k 位に b = R√((k − ½)/N) を割り当てます。「散乱角と衝突径数」では各球の b も測ります。前者ではノイズで順番が入れ替わるため、発射数を増やしても誤差が残り得ます。</p>
+      <h3 data-en="Firsov inversion">Firsov の反転</h3>
+      <p data-en="All models assume zero potential beyond R = 4. At a turning radius r, define s = r√(1 − U(r)/E). The inversion then gives">すべてのモデルで R = 4 より外のポテンシャルをゼロとします。最近接距離 r に対して s = r√(1 − U(r)/E) と置くと、</p>
       <div class="math">A(s) = (1/π) ∫<sub>s</sub><sup>R</sup> χ(b) db / √(b² − s²)<br>r = s exp A(s)　　U/E = 1 − exp(−2A(s))</div>
-      <p>回帰した偏向関数を単調減少に整えて反転し、有限標本で折り返しが生じた r(s) には単調回帰を施します。物理制約付き NN は代わりに D = −dA/d log s を学習し、散乱積分を通して誤差を逆伝播します。</p>
-      <h3>グラフの読み方</h3>
-      <p>真値は散乱実験の生成と評価にだけ使用します。斜線の領域 r &lt; r₀ では U(r) &gt; E となり、正面衝突でも侵入できません。推定した到達限界と真の r₀ は別々に表示します。</p>
-      <p>相対 L² 誤差は ‖Û − U‖₂ / ‖U‖₂ の百分率です。U/E の二乗平均平方根誤差（RMSE）とともに真の r₀ から R までを等間隔で評価します。推定側が届かない区間は採点時だけ Û/E = 1 とします。散乱角の RMSE は、別途数値積分した雑音のない χ(b) との誤差を b について等間隔で評価します。</p>
-      <p>学習損失は観測データに対する χ/π の平均二乗誤差（単調化前）で、真値との誤差とは異なります。モデルごとの計算式、数値検証と参考文献は <a href="https://github.com/grad31415/potential-estimate#readme" target="_blank" rel="noopener">リポジトリの解説</a> にあります。</p>
+      <p data-en="For fits to χ(b), we enforce a nonincreasing curve before inversion. If sampling fluctuations cause r(s) to fold back, we apply isotonic regression. The physics-constrained network learns D = −dA/d log s and backpropagates through the scattering integral.">回帰した偏向関数を単調減少に整えて反転し、有限標本で折り返しが生じた r(s) には単調回帰を施します。物理制約付き NN は代わりに D = −dA/d log s を学習し、散乱積分を通して誤差を逆伝播します。</p>
+      <h3 data-en="Reading the plots">グラフの読み方</h3>
+      <p data-en="The simulation uses the true potential to generate observations and score estimates. Even a head-on trajectory cannot reach the hatched region r &lt; r₀, where U(r) &gt; E. The plot reports both the true and estimated turning radii.">真値は散乱実験の生成と評価にだけ使用します。斜線の領域 r &lt; r₀ では U(r) &gt; E となり、正面衝突でも侵入できません。推定した到達限界と真の r₀ は別々に表示します。</p>
+      <p data-en="Relative L² error is ‖Û − U‖₂ / ‖U‖₂ as a percentage. We evaluate it and the root mean square error (RMSE) of U/E at evenly spaced radii from the true r₀ to R. For scoring only, we set Û/E = 1 below the estimated turning radius. Angle RMSE compares the fitted curve with independently computed, noise-free χ(b) at evenly spaced impact parameters.">相対 L² 誤差は ‖Û − U‖₂ / ‖U‖₂ の百分率です。U/E の二乗平均平方根誤差（RMSE）とともに真の r₀ から R までを等間隔で評価します。推定側が届かない区間は採点時だけ Û/E = 1 とします。散乱角の RMSE は、別途数値積分した雑音のない χ(b) との誤差を b について等間隔で評価します。</p>
+      <p><span data-en="Training loss measures the mean squared error in χ/π against the observations before any monotonicity correction. The other error metrics compare estimates with ground truth. For equations, numerical checks and references, see the">学習損失は観測データに対する χ/π の平均二乗誤差（単調化前）で、真値との誤差とは異なります。モデルごとの計算式、数値検証と参考文献は</span> <a href="https://github.com/grad31415/potential-estimate#readme" data-en-href="https://github.com/grad31415/potential-estimate/blob/main/README.en.md" target="_blank" rel="noopener" data-en="English guide on GitHub">リポジトリの解説</a><span data-en=".">にあります。</span></p>
     </div>
   </dialog>
   <dialog id="detail" class="wide">
-    <div class="panel-head"><h2 id="detailTitle">学習の詳細</h2><button class="icon-button" data-close aria-label="閉じる"><i data-icon="close"></i></button></div>
+    <div class="panel-head"><h2 id="detailTitle" data-en="Training details">学習の詳細</h2><button class="icon-button" data-close aria-label="閉じる" data-en-aria="Close"><i data-icon="close"></i></button></div>
     <div class="dialog-body">
       <p id="explain"></p>
-      <canvas id="bigNet" role="img" aria-label="モデルの内部状態の拡大図"></canvas>
+      <canvas id="bigNet" role="img" aria-label="モデルの内部状態の拡大図" data-en-aria="Enlarged view of the model state"></canvas>
       <div class="timeline">
-        <button id="prev" class="icon-button" aria-label="前のステップ"><i data-icon="back"></i></button>
-        <input type="range" id="detailEpoch" aria-label="詳しく見る学習ステップ">
-        <button id="next" class="icon-button" aria-label="次のステップ"><i data-icon="next"></i></button>
+        <button id="prev" class="icon-button" aria-label="前のステップ" data-en-aria="Previous step"><i data-icon="back"></i></button>
+        <input type="range" id="detailEpoch" aria-label="詳しく見る学習ステップ" data-en-aria="Training step to inspect">
+        <button id="next" class="icon-button" aria-label="次のステップ" data-en-aria="Next step"><i data-icon="next"></i></button>
         <output for="detailEpoch" id="detailStep"></output>
       </div>
       <div id="stats"></div>
     </div>
   </dialog>
   <dialog id="exports">
-    <div class="panel-head"><h2><i data-icon="download"></i>CSV 保存</h2><button class="icon-button" data-close aria-label="閉じる"><i data-icon="close"></i></button></div>
+    <div class="panel-head"><h2><i data-icon="download"></i><span data-en="Export CSV">CSV 保存</span></h2><button class="icon-button" data-close aria-label="閉じる" data-en-aria="Close"><i data-icon="close"></i></button></div>
     <div class="dialog-body">
-      <button class="secondary" data-save="events">全粒子の散乱データ</button>
-      <button class="secondary" data-save="cross-section">角度分布と微分断面積</button>
-      <button class="secondary" data-save="potential">真のポテンシャルと推定値</button>
-      <button class="secondary" data-save="history">学習履歴と誤差</button>
-      <button class="secondary" data-save="comparison">全手法の比較結果</button>
-      <p>単位と列の定義は README に記載しています。ポテンシャルは現在表示中のステップの値です。</p>
+      <button class="secondary" data-save="events" data-en="Scattering data for all particles">全粒子の散乱データ</button>
+      <button class="secondary" data-save="cross-section" data-en="Angle distribution and differential cross section">角度分布と微分断面積</button>
+      <button class="secondary" data-save="potential" data-en="True and estimated potentials">真のポテンシャルと推定値</button>
+      <button class="secondary" data-save="history" data-en="Training history and errors">学習履歴と誤差</button>
+      <button class="secondary" data-save="comparison" data-en="Scores for all methods">全手法の比較結果</button>
+      <p data-en="The README explains units and columns. The potential data reflect the currently selected step.">単位と列の定義は README に記載しています。ポテンシャルは現在表示中のステップの値です。</p>
     </div>
   </dialog>
 </body>

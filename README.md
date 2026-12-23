@@ -1,6 +1,8 @@
 # ScatterLab | 逆散乱シミュレーター
 
-**[ブラウザで散乱実験を始める](https://grad31415.github.io/potential-estimate/)**
+**[日本語で実験を始める](https://grad31415.github.io/potential-estimate/#lang=ja)** · **[Open in English](https://grad31415.github.io/potential-estimate/#lang=en)** · [English guide](README.en.md)
+
+画面右上の「日本語」「English」で言語を切り替えられます。実験データや再生位置、選択中の半径、比較結果はそのままです。初回の表示は日本語です。ブラウザで保存が許可されている場合は前回選んだ言語を記憶します。共有リンクに `lang=ja` または `lang=en` があれば、その指定を優先します。CSV の列名と数値は両言語で共通です。
 
 粒子の散乱角から、どこまで元のポテンシャルが分かるでしょうか。Landau・Lifshitz『力学』第18節の問題7を、有限個の粒子と機械学習で試せます。初期設定は1,000発です。計算と学習はすべてブラウザ内で実行します。アカウントやGPUは不要です。
 
@@ -134,7 +136,7 @@ node --test tests/science.test.cjs
 node tests/benchmark.cjs 20
 ```
 
-数値テストは軌道積分と散乱角の一致、解析解を持つ $D$ の反転、全重みとバイアスの有限差分による勾配検証、少数標本と大きなノイズなどを含みます。ブラウザテストを行う場合のみ、Chrome と Playwright を用意して `node tests/browser.cjs` を実行してください。
+数値テストは軌道積分と散乱角の一致、解析解を持つ $D$ の反転、全重みとバイアスの有限差分による勾配検証、少数標本と大きなノイズなどを含みます。ブラウザテストを行う場合のみ、Chrome と Playwright を用意して `node tests/browser.cjs` を実行してください。言語切り替えのみのテストは `node tests/browser.cjs --languages` で実行できます。
 
 ## 参考文献
 

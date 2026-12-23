@@ -10,7 +10,7 @@ const out = path.join(base,'test-output');
 fs.mkdirSync(out,{recursive:true});
 const server = http.createServer((req,res) => {
   const file = req.url === '/' ? 'index.html' : req.url.slice(1);
-  if (!/^(index\.html|style\.css|mark\.svg|(app|physics|inverse|plots|worker)\.js)$/.test(file)) {
+  if (!/^(index\.html|style\.css|mark\.svg|(app|i18n|physics|inverse|plots|worker)\.js)$/.test(file)) {
     res.writeHead(404).end(); return;
   }
   const mime={js:'text/javascript',svg:'image/svg+xml',css:'text/css',html:'text/html'};
@@ -22,6 +22,8 @@ async function run() {
   const url='http://127.0.0.1:'+server.address().port+'/';
   const browser=await chromium.launch({channel:process.env.BROWSER_CHANNEL || 'chrome',headless:true});
   try {
+    if(!process.argv.includes('--screens'))await require('./language.cjs')(browser,url,out);
+    if(process.argv.includes('--languages'))return;
     const page=await browser.newPage({viewport:{width:1440,height:1050},locale:'ja-JP'});
     page.setDefaultTimeout(12000);
     const errors=[];
