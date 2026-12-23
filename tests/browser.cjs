@@ -45,6 +45,14 @@ async function run() {
     await page.setViewportSize({width:1280,height:940});
     await page.click('#pause');
     await page.click('[data-view=hist]');await shot('hist');
+    await page.locator('#threshold').press('Home');
+    assert.equal(await text('bVal'),'4.00');assert.equal(await text('areaVal'),'50.27');
+    await page.locator('#threshold').press('End');
+    assert.ok(Number(await text('bVal'))<.5);
+    await page.setViewportSize({width:320,height:700});
+    await shot('mobile-hist');
+    assert.ok(await page.locator('#cutoff').evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+    await page.setViewportSize({width:1280,height:940});
     await page.click('[data-view=angles]');await shot('angles');
     await page.click('[data-view=paths]');
     await page.click('#inspect');await page.click('#prev');
@@ -73,12 +81,12 @@ async function run() {
     assert.match(await text('iteration'),/50 \/ 50/);
     await page.click('#toggleFlow');await page.click('#plotMode');await shot('delta');
     await page.click('#save');
-    for(const kind of ['events','history','potential']) {
+    for(const kind of ['events','history','potential','cross-section']) {
       const down=page.waitForEvent('download');
       await page.click('[data-save='+kind+']');
       const result=await down;
       const lines=fs.readFileSync(await result.path(),'utf8').split('\r\n');
-      assert.equal(lines.length,{events:1235,history:52,potential:162}[kind]);
+      assert.equal(lines.length,{events:1235,history:52,potential:162,'cross-section':37}[kind]);
       assert(!lines.some(row=>/NaN|Infinity|undefined/.test(row)));
     }
     await page.keyboard.press('Escape');

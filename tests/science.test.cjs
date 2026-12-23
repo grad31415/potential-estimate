@@ -85,6 +85,16 @@ test('tridiagonal loss equals explicit per-event loss',()=>{
   close(fn.assess(g).loss,mse,1e-14);
 });
 
+test('angular-bin areas sum to the incident disk and count the tail including π',()=>{
+  const bins=P.angularBins([0,0.5,0.5,1]);
+  assert.equal(bins.length,36);
+  close(bins.reduce((sum,b)=>sum+b.density*Math.PI/36,0),Math.PI*P.R**2);
+  close(bins[0].b,P.R);
+  close(bins[18].b,P.R*Math.sqrt(3/4));
+  assert.equal(bins[35].tail,1);
+  assert.equal(bins[35].count,1);
+});
+
 for(const method of ['mlp','physics','fourier']){
   test('all backpropagated weights and biases match central differences, '+method,()=>{
     const fn=I.objective(I.observations(angles.measured,null));

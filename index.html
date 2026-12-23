@@ -54,6 +54,12 @@
             <output id="impactVal" for="impact">2.10</output>
             <span class="angle">散乱角 <em>χ</em> <strong id="angleVal"></strong></span>
           </div>
+          <div class="probe" id="cutoff" hidden>
+            <label for="threshold">しきい角 <em>χ</em></label>
+            <input id="threshold" type="range" min="0" max="175" step="5" value="30">
+            <output id="thresholdVal" for="threshold">30°</output>
+            <span class="tail">断面積 <em>σ</em> <strong id="areaVal">—</strong>　<em>b</em> ≈ <strong id="bVal">—</strong></span>
+          </div>
           <span class="plot-note" id="sceneNote" hidden></span>
         </div>
       </section>
@@ -180,6 +186,7 @@
       <h3>角度だけで衝突径数が分かる理由</h3>
       <p>Landau・Lifshitz『力学』第18節の問題7を、有限個の粒子で試します。斥力で偏向角 χ(b) が単調減少すると仮定します。角度 χ 以上に散乱される入射面積は半径 b(χ) の円の面積です。</p>
       <div class="math">π b(χ)² = ∫<sub>χ</sub><sup>π</sup> (dσ/dθ) dθ</div>
+      <p>「角度分布」のしきい角を動かすと、それ以上に曲がった球が緑で強調されます。全 N 発のうち n 発なら、累積断面積は σ ≈ πR² n/N、対応する衝突径数は b ≈ R√(n/N) です。棒をタップしてもしきい角を選べます。</p>
       <p>「散乱角のみ」では大きい順に並べた角度の第 k 位に b = R√((k − ½)/N) を割り当てます。「散乱角と衝突径数」では各球の b も測ります。前者ではノイズで順番が入れ替わるため、発射数を増やしても誤差が残り得ます。</p>
       <h3>Firsov の反転</h3>
       <p>すべてのモデルで R = 4 より外のポテンシャルをゼロとします。最近接距離 r に対して s = r√(1 − U(r)/E) と置くと、</p>
@@ -209,6 +216,7 @@
     <div class="panel-head"><h2><i data-icon="download"></i>CSV 保存</h2><button class="icon-button" data-close aria-label="閉じる"><i data-icon="close"></i></button></div>
     <div class="dialog-body">
       <button class="secondary" data-save="events">全粒子の散乱データ</button>
+      <button class="secondary" data-save="cross-section">角度分布と微分断面積</button>
       <button class="secondary" data-save="potential">真のポテンシャルと推定値</button>
       <button class="secondary" data-save="history">学習履歴と誤差</button>
       <button class="secondary" data-save="comparison">全手法の比較結果</button>

@@ -90,7 +90,11 @@ fieldset{border:none;min-width:0;padding:0}
 input[type=number]{appearance:textfield;-moz-appearance:textfield}
 input::-webkit-inner-spin-button,input::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
 input[type=range]{--accent:var(--teal);--pos:50%;height:24px;width:100%;appearance:none;background:none;border:none}
-#impact{--accent:var(--gold)}
+#impact,#threshold{--accent:var(--gold)}
+.tail{margin-left:auto}
+.tail strong{font:600 14px var(--mono);color:var(--teal)}
+#cutoff input{max-width:210px}
+#beam.interactive{cursor:crosshair}
 input[type=range]::-webkit-slider-runnable-track{height:4px;background:linear-gradient(to right,var(--accent) var(--pos),#2c394b var(--pos));border-radius:6px}
 input[type=range]::-moz-range-track{height:4px;background:linear-gradient(to right,var(--accent) var(--pos),#2c394b var(--pos));border-radius:6px}
 input[type=range]::-webkit-slider-thumb{appearance:none;border:0;width:13px;height:13px;border-radius:50%;background:var(--accent);margin-top:-4.5px;box-shadow:0 0 0 4px #90fff00b}
@@ -188,7 +192,7 @@ dialog.wide{width:min(690px,94%)}
   .chamber .switch{flex:1 0 100%}.switch button{flex:1}
   .transport{flex-wrap:wrap;gap:8px;padding-block:8px}
   .probe{display:grid;grid-template-columns:auto 1fr auto;flex:1}
-  .angle{grid-column:1 / 4;justify-self:start;margin:0}
+  .angle,.tail{grid-column:1 / 4;justify-self:start;margin:0}
   .stage{min-height:300px}
   .analysis{grid-template-columns:1fr}
   .chart,.training-view{height:240px}.training-view canvas{height:212px}
@@ -205,7 +209,7 @@ dialog.wide{width:min(690px,94%)}
   .experiment{grid-template-columns:1fr}
   .panel{border-radius:13px}
   .chamber .switch{flex:0 0 auto}.switch button{white-space:nowrap;min-width:0}
-  .probe{display:flex}.angle{margin-left:auto}
+  .probe{display:flex}.angle,.tail{margin-left:auto}
   fieldset{display:grid;grid-template-columns:1fr 1fr;column-gap:14px}
   .shots,#countSlider,.details,.form-row:last-of-type{grid-column:1/-1}
   .form-row{min-width:0}
@@ -228,7 +232,7 @@ dialog.wide{width:min(690px,94%)}
   .stage{min-height:clamp(248px,68vw,300px)}
   .transport{padding:9px 12px;gap:6px}
   .probe{display:grid;padding-left:10px;gap:3px 8px;font-size:12px}
-  .angle{margin-left:0}.angle strong{min-width:0;font-size:13px}
+  .angle,.tail{margin-left:0}.angle strong,.tail strong{min-width:0;font-size:13px}
   .probe output{font-size:13px}.plot-note{max-width:64%;line-height:1.6;font-size:11px}
   .chamber.expanded{inset:4px}.expanded .stage{min-height:0}
   .counter{left:12px;top:14px;font-size:12px}

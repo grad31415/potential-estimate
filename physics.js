@@ -180,6 +180,24 @@
     return { x, sign, angle, measured };
   }
 
+  // Include measurements clipped to π in the last bin.
+  function angularBins(measured, n = measured.length) {
+    const bins = 36, counts = new Uint32Array(bins);
+    for (let i = 0; i < n; i++) counts[Math.min(bins-1, Math.floor(bins*measured[i]))]++;
+    const result = [];
+    let tail = n;
+    for (let j = 0; j < bins; j++) {
+      const ratio = n ? tail / n : 0;
+      result.push({
+        lower: j*5, upper: (j+1)*5, count: counts[j], tail,
+        density: n ? bins * R * R * counts[j] / n : 0,
+        sigma: PI * R * R * ratio, b: R * Math.sqrt(ratio)
+      });
+      tail -= counts[j];
+    }
+    return result;
+  }
+
   // Only for grading and plotting after inference.
   function truth(key, energy, segments) {
     const r0 = closest(key, energy, 0);
@@ -190,7 +208,7 @@
     return { r0: r0 / R, potential, angles };
   }
 
-  const api = { R, fields, fieldAt, closest, deflection, trajectory, experiment, truth, burst };
+  const api = { R, fields, fieldAt, closest, deflection, trajectory, experiment, truth, burst, angularBins };
   if (typeof module !== 'undefined') module.exports = api;
   else root.Physics = api;
 })(globalThis);

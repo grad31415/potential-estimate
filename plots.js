@@ -324,19 +324,27 @@
     const l=55,r=w-36,t=74,b=h-37;
     const x=v=>l+(r-l)*v;
     if(state.view==='hist'){
-      const bins=36, counts=new Uint32Array(bins);
-      for(let i=0;i<n;i++) counts[Math.min(bins-1,Math.floor(bins*state.data.measured[i]))]++;
-      const max=Math.ceil(Math.max(...counts)/4)*4;
+      const rows=Physics.angularBins(state.data.measured,n);
+      const bins=rows.length,max=Math.ceil(Math.max(...rows.map(row=>row.count))/4)*4;
       const y=v=>b-(b-t)*v/max;
-      drawGrid(c,x,y,[0,1/6,2/6,3/6,4/6,5/6,1],[0,max/4,max/2,max*.75,max],
-        x=>Math.round(x*180)+'°',v=>v,' χ','粒子数（発）',11);
+      const ticks=w<375?[0,1/3,2/3,1]:[0,1/6,2/6,3/6,4/6,5/6,1];
+      drawGrid(c,x,y,ticks,[0,max/4,max/2,max*.75,max],
+        x=>Math.round(x*180)+'°',v=>v,'','粒子数（発）',11);
+      label(c,'χ',r+23,b+16,muted,'center',13,sans);
       const fill=c.createLinearGradient(0,t,0,b);
-      fill.addColorStop(0,teal);fill.addColorStop(1,'#226f78');
-      counts.forEach((count,i)=>{
-        c.fillStyle=fill;
+      fill.addColorStop(0,teal);fill.addColorStop(1,'#36b9ab');
+      const selected=rows[state.threshold/5];
+      const start=x(state.threshold/180);
+      c.fillStyle='#28bda710';c.fillRect(start,t,r-start,b-t);
+      rows.forEach(({count,lower},i)=>{
+        c.fillStyle=lower>=state.threshold?fill:'#475b74';
         const height=count ? Math.max(1,b-y(count)) : 0;
         c.fillRect(x(i/bins)+.8,b-height,(r-l)/bins-1.6,height);
       });
+      c.setLineDash([3,4]);line(c,start,t,start,b,gold,1.7);c.setLineDash([]);
+      arrow(c,start,t,Math.PI/2,gold,4);
+      label(c,'χ ≥ '+state.threshold+'°    '+selected.tail.toLocaleString('ja-JP')+' 発',r,t-19,teal,'right',w<420?12:14,sans);
+      return selected;
     } else {
       const y=v=>b-(b-t)*v;
       drawGrid(c,x,y,[0,.25,.5,.75,1],[0,.25,.5,.75,1],x=>x*R,
@@ -348,7 +356,10 @@
       for(let i=0;i<data.length;i+=step) dot(c,x(data[i].x),y(data[i].y),1.9,'#ccd9ed86');
       if(state.frame && state.showEstimate)
         stroke(c,Array.from(state.frame.angles,(v,i)=>[x(i/M),y(v)]),teal,2.1);
-      label(c,'● 観測',r-10,t-18,'#ccd9ed','right',12,sans);
+      const gap=w<355?49:62, font=w<355?11:12;
+      label(c,'● 観測',r,t-18,'#ccd9ed','right',font,sans);
+      if(state.showTruth)label(c,'┄ 真値',r-gap,t-18,gold,'right',font,sans);
+      if(state.frame&&state.showEstimate)label(c,'━ 推定',r-2*gap,t-18,teal,'right',font,sans);
     }
   }
 

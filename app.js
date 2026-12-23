@@ -41,7 +41,7 @@
   const state={
     view:'paths',config:null,truth:null,data:null,frame:null,frames:null,points:null,scores:null,
     phase:'idle',index:0,reverse:true,showTruth:true,showEstimate:true,delta:false,
-    elapsed:0,clock:0,speed:1,paused:reduced,hover:null,seen:0
+    elapsed:0,clock:0,speed:1,paused:reduced,hover:null,seen:0,threshold:30
   };
   const defaults={key:'gaussian',energy:1,count:1000,seed:42,noise:0,stratified:false,mode:'angles',method:'mlp',epochs:200};
   let extras, generation=0;
@@ -113,7 +113,7 @@
     const titles={idle:'待機中',sample:'実行例',busy:'計算中',scatter:'散乱中',training:state.config.method==='direct'?'反転中':'学習中',done:'完了',review:'一時停止',compare:'比較中'};
     setText('status',titles[phase]);
     $('status').classList.toggle('busy',busy);
-    $('fields').disabled=busy;
+    $('fields').disabled=busy&&phase!=='training';
     $('launch').disabled=busy&&!playing;
     $('launch').classList.toggle('skip',playing);
     $('launch').innerHTML=playing?icon('skip')+'結果まで進む':icon('play')+(busy?'計算中…':'散乱を開始');
@@ -210,14 +210,20 @@
     }
     $('emptyScene').hidden=view==='paths'||seen>0;
     $('probe').hidden=view!=='paths';
-    $('sceneNote').hidden=view==='paths';
+    $('cutoff').hidden=view!=='hist';
+    $('beam').classList.toggle('interactive',view==='hist');
+    $('sceneNote').hidden=view!=='angles';
     $('beam').setAttribute('aria-label',{paths:'代表軌道と金色の試験粒子',hist:'5度ごとの測定粒子数',angles:'衝突径数と散乱角の関係'}[view]);
     if(view==='paths') Plots.drawBeam($('beam'),state.clock,phase==='scatter'?state.burst:null,state.elapsed/3600);
     else {
       const known=config.mode==='paired';
       setText('sceneNote',view==='hist'?'散乱角を 5° ごとに集計':
         (known?'各粒子の b を使用':'角度の順位から b を推定')+(seen>4000?'（点は間引き表示）':''));
-      Plots.drawData($('beam'),state,seen);
+      const selected=Plots.drawData($('beam'),state,seen);
+      if(view==='hist'){
+        setText('areaVal',selected?selected.sigma.toFixed(2):'—');
+        setText('bVal',selected?selected.b.toFixed(2):'—');
+      }
     }
   }
   function drawCurve() {Plots.drawCurve($('curve'),state,state.hover,$('curveTip'));}
@@ -395,6 +401,9 @@
       const used=new Float64Array(c.count);
       order.forEach((idx,i)=>{used[idx]=c.mode==='paired'?data.x[idx]:Math.sqrt((i+.5)/c.count);});
       data.x.forEach((x,i)=>rows.push([i+1,x*R,data.angle[i]*180,data.measured[i]*180,used[i]*R,data.sign[i]]));
+    } else if(kind==='cross-section'){
+      rows.push(['chi_from_deg','chi_to_deg','particles','d_sigma_d_chi_per_rad','particles_at_or_above','sigma_at_or_above','b_from_tail']);
+      Physics.angularBins(data.measured).forEach(v=>rows.push([v.lower,v.upper,v.count,v.density,v.tail,v.sigma,v.b]));
     } else if(kind==='potential'){
       rows.push(['step','r','U_true','U_estimate','U_estimate_capped_for_score','r0_true','r0_estimate']);
       truth.potential.forEach((v,i)=>{
@@ -418,7 +427,7 @@
     setTimeout(()=>URL.revokeObjectURL(url),10000);
   }
   function inputChanged() {
-    if(working()||!$('conditions').checkValidity())return;
+    if((working()&&state.phase!=='training')||!$('conditions').checkValidity())return;
     const c=readForm(),previous=state.config;
     if(Object.keys(c).every(k=>c[k]===previous[k]))return;
     if(state.data && ['key','energy','count','seed','stratified','noise'].every(k=>c[k]===previous[k])){
@@ -440,6 +449,7 @@
     Object.assign(state,{paused:reduced,speed:1,view:'paths',reverse:true,showTruth:true,showEstimate:true,clock:0});
     setText('speed','1×');
     $('impact').value=2.1;range($('impact'));setText('impactVal','2.10');Plots.setProbe(2.1);
+    state.threshold=30;$('threshold').value=30;range($('threshold'));setText('thresholdVal','30°');
     for(const id of ['toggleTruth','toggleEstimate'])$(id).setAttribute('aria-pressed','true');
     all('[data-view]').forEach(btn=>btn.setAttribute('aria-pressed',String(btn.dataset.view==='paths')));
     fillForm(defaults);resetData({...defaults});
@@ -479,6 +489,17 @@
   $('impact').oninput=()=>{
     const b=+$('impact').value;range($('impact'));
     setText('impactVal',b.toFixed(2));setText('angleVal',Plots.setProbe(b).toFixed(2)+'°');scene();
+  };
+  function thresholdChanged() {
+    state.threshold=+$('threshold').value;range($('threshold'));
+    setText('thresholdVal',state.threshold+'°');scene();
+  }
+  $('threshold').oninput=thresholdChanged;
+  $('beam').onclick=e=>{
+    if(state.view!=='hist')return;
+    const rect=$('beam').getBoundingClientRect();
+    const bin=Math.floor(36*(e.clientX-rect.left-55)/(rect.width-91));
+    $('threshold').value=5*Math.min(35,Math.max(0,bin));thresholdChanged();
   };
   $('speed').onclick=()=>{
     state.speed=({1:2,2:4,4:.25,.25:.5,.5:1})[state.speed];setText('speed',state.speed+'×');
@@ -554,7 +575,7 @@
   new ResizeObserver(()=>{if(state.config)render();}).observe($('chamber'));
   window.addEventListener('resize',()=>{if(state.config)render();});
   function init() {
-    fillForm(linkConfig());range($('impact'));
+    fillForm(linkConfig());range($('impact'));range($('threshold'));
     run({sample:true});
   }
   window.addEventListener('hashchange',init);
